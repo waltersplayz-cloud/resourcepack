@@ -1,0 +1,17 @@
+{
+  "pack": {
+    "description": [
+      {
+        "text": "Tasty Treats",
+        "color": "gold",
+        "bold": true
+      },
+      {
+        "text": " - Custom food models for 26.2",
+        "color": "gray"
+      }
+    ],
+    "min_format": 88,
+    "max_format": 88
+  }
+}

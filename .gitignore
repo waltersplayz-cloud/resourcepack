@@ -1,0 +1,13 @@
+# Build output and local test files
+plugin/target/
+build-test/
+.venv/
+__pycache__/
+*.pyc
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/

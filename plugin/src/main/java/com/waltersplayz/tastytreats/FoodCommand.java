@@ -1,0 +1,177 @@
+package com.waltersplayz.tastytreats;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+/** Handles {@code /customfoods give <player> <food> [amount]} and {@code list}. */
+public final class FoodCommand implements TabExecutor {
+
+    private static final String PERMISSION_COMMAND = "tastytreats.command";
+    private static final String PERMISSION_GIVE = "tastytreats.give";
+    private static final int MAX_GIVE_AMOUNT = 64;
+
+    private final TastyTreatsPlugin plugin;
+    private final FoodService foodService;
+
+    public FoodCommand(TastyTreatsPlugin plugin, FoodService foodService) {
+        this.plugin = plugin;
+        this.foodService = foodService;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0) {
+            sendUsage(sender, label);
+            return true;
+        }
+
+        String subcommand = args[0].toLowerCase(Locale.ROOT);
+        if (subcommand.equals("list")) {
+            listFoods(sender, label);
+            return true;
+        }
+        if (!subcommand.equals("give")) {
+            sendUsage(sender, label);
+            return true;
+        }
+        if (!sender.hasPermission(PERMISSION_GIVE)) {
+            sender.sendMessage(Component.text("You do not have permission to give custom foods.", NamedTextColor.RED));
+            return true;
+        }
+        if (args.length < 3) {
+            sendUsage(sender, label);
+            return true;
+        }
+
+        Player target = findOnlinePlayer(args[1]);
+        if (target == null) {
+            sender.sendMessage(Component.text("Player not found or not online: " + args[1], NamedTextColor.RED));
+            return true;
+        }
+
+        FoodType type = FoodType.byId(args[2]).orElse(null);
+        if (type == null) {
+            sender.sendMessage(Component.text("Unknown food: " + args[2] + ". Use burger, orange_juice, or grilled_cheese.", NamedTextColor.RED));
+            return true;
+        }
+
+        int amount = 1;
+        if (args.length >= 4) {
+            try {
+                amount = Integer.parseInt(args[3]);
+            } catch (NumberFormatException exception) {
+                sender.sendMessage(Component.text("Amount must be a number from 1 to " + MAX_GIVE_AMOUNT + ".", NamedTextColor.RED));
+                return true;
+            }
+            if (amount < 1 || amount > MAX_GIVE_AMOUNT) {
+                sender.sendMessage(Component.text("Amount must be a number from 1 to " + MAX_GIVE_AMOUNT + ".", NamedTextColor.RED));
+                return true;
+            }
+        }
+
+        give(target, type, amount);
+        sender.sendMessage(Component.text("Gave " + amount + "x " + type.displayName() + " to " + target.getName() + ".", NamedTextColor.GREEN));
+        if (!sender.equals(target)) {
+            target.sendMessage(Component.text("You received " + amount + "x " + type.displayName() + ".", NamedTextColor.GREEN));
+        }
+        return true;
+    }
+
+    private void give(Player target, FoodType type, int amount) {
+        plugin.getLogger().fine(() -> "Giving " + amount + "x " + type.id() + " to " + target.getName());
+        int remaining = amount;
+        while (remaining > 0) {
+            int stackSize = Math.min(remaining, FoodService.MAX_STACK_SIZE);
+            ItemStack stack = foodService.createItem(type, stackSize);
+            Map<Integer, ItemStack> leftovers = target.getInventory().addItem(stack);
+            for (ItemStack leftover : leftovers.values()) {
+                target.getWorld().dropItemNaturally(target.getLocation(), leftover);
+            }
+            remaining -= stackSize;
+        }
+    }
+
+    private void listFoods(CommandSender sender, String label) {
+        sender.sendMessage(Component.text("Tasty Treats (" + FoodService.formatDuration(FoodService.DURATION_MILLIS) + " effects)", NamedTextColor.GOLD));
+        for (FoodType type : FoodType.values()) {
+            sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)
+                .append(Component.text(type.displayName(), type.color()))
+                .append(Component.text(" [" + type.id() + "]: ", NamedTextColor.WHITE))
+                .append(Component.text(type.summary(), NamedTextColor.GRAY)));
+        }
+        sender.sendMessage(Component.text("Use /" + label + " give <player> <food> [amount]", NamedTextColor.GRAY));
+    }
+
+    private void sendUsage(CommandSender sender, String label) {
+        sender.sendMessage(Component.text("Usage: ", NamedTextColor.GOLD)
+            .append(Component.text("/" + label + " list", NamedTextColor.WHITE))
+            .append(Component.text(" or ", NamedTextColor.GRAY))
+            .append(Component.text("/" + label + " give <player> <burger|orange_juice|grilled_cheese> [amount]", NamedTextColor.WHITE)));
+    }
+
+    private Player findOnlinePlayer(String name) {
+        Player exact = Bukkit.getPlayerExact(name);
+        if (exact != null) {
+            return exact;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getName().equalsIgnoreCase(name)) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
+        if (args.length == 1) {
+            List<String> choices = new ArrayList<>();
+            if (sender.hasPermission(PERMISSION_GIVE)) {
+                choices.add("give");
+            }
+            if (sender.hasPermission(PERMISSION_COMMAND)) {
+                choices.add("list");
+            }
+            return filter(choices, prefix);
+        }
+        if (!args[0].equalsIgnoreCase("give") || !sender.hasPermission(PERMISSION_GIVE)) {
+            return List.of();
+        }
+        if (args.length == 2) {
+            List<String> names = new ArrayList<>();
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                names.add(player.getName());
+            }
+            return filter(names, prefix);
+        }
+        if (args.length == 3) {
+            return filter(Arrays.stream(FoodType.values()).map(FoodType::id).toList(), prefix);
+        }
+        if (args.length == 4) {
+            return filter(List.of("1", "8", "16", "32", "64"), prefix);
+        }
+        return List.of();
+    }
+
+    private List<String> filter(List<String> choices, String prefix) {
+        List<String> result = new ArrayList<>();
+        for (String choice : choices) {
+            if (choice.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                result.add(choice);
+            }
+        }
+        return result;
+    }
+}

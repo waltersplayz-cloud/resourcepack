@@ -1,0 +1,23 @@
+name: TastyTreats
+version: '1.0.0'
+main: com.waltersplayz.tastytreats.TastyTreatsPlugin
+api-version: '26.2'
+description: Edible custom foods with names, lore, and 3-minute effects for Paper 26.2.
+author: waltersplayz-cloud
+
+commands:
+  customfoods:
+    description: Give or list TastyTreats custom foods.
+    usage: /customfoods <give|list>
+    aliases: [food, cfood]
+    permission: tastytreats.command
+
+permissions:
+  tastytreats.command:
+    description: Use the /customfoods command.
+    default: op
+  tastytreats.give:
+    description: Give TastyTreats custom foods to players.
+    default: op
+    children:
+      tastytreats.command: true
