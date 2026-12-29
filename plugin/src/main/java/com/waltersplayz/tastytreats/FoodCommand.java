@@ -197,7 +197,7 @@ public final class FoodCommand implements TabExecutor {
 
     private void sendUsage(CommandSender sender, String label) {
         sender.sendMessage(Component.text("Usage: ", NamedTextColor.GOLD)
-            .append(Component.text("/" + label, NamedTextColor.WHITE))
+            .append(Component.text("/" + label + " [menu|gui]", NamedTextColor.WHITE))
             .append(Component.text(" (open the item menu), ", NamedTextColor.GRAY))
             .append(Component.text("/" + label + " list", NamedTextColor.WHITE))
             .append(Component.text(", ", NamedTextColor.GRAY))
@@ -234,6 +234,7 @@ public final class FoodCommand implements TabExecutor {
             List<String> choices = new ArrayList<>();
             if (sender.hasPermission(PERMISSION_COMMAND)) {
                 choices.add("menu");
+                choices.add("gui");
                 choices.add("list");
             }
             if (sender.hasPermission(PERMISSION_GIVE)) {
