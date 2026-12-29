@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "foodpack:cheese"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "foodpack:cheese"
+      }
+    ]
+  }
+}

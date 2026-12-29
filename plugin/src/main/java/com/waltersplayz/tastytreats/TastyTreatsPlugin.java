@@ -8,10 +8,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class TastyTreatsPlugin extends JavaPlugin {
 
     private FoodService foodService;
+    private ArmorService armorService;
 
     @Override
     public void onEnable() {
         foodService = new FoodService(getLogger());
+        armorService = new ArmorService();
 
         PluginCommand command = getCommand("customfoods");
         if (command == null) {
@@ -19,17 +21,22 @@ public final class TastyTreatsPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        FoodCommand executor = new FoodCommand(foodService);
+        FoodCommand executor = new FoodCommand(foodService, armorService);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
 
-        getServer().getPluginManager().registerEvents(new FoodListener(foodService), this);
+        getServer().getPluginManager().registerEvents(new FoodListener(foodService, armorService), this);
 
         for (Player player : getServer().getOnlinePlayers()) {
             foodService.restore(player);
         }
-        getServer().getScheduler().runTaskTimer(this, foodService::tick, 10L, 10L);
-        getLogger().info("TastyTreats enabled: 3 custom foods, 3-minute effects, Paper 26.2.");
+        getServer().getScheduler().runTaskTimer(this, this::tickServices, 10L, 10L);
+        getLogger().info("TastyTreats enabled: 5 custom foods, Cheese Armor, 3-minute effects, Paper 26.2.");
+    }
+
+    private void tickServices() {
+        foodService.tick();
+        armorService.tick();
     }
 
     @Override
@@ -39,6 +46,9 @@ public final class TastyTreatsPlugin extends JavaPlugin {
         }
         for (Player player : getServer().getOnlinePlayers()) {
             foodService.suspend(player);
+            if (armorService != null) {
+                armorService.suspend(player);
+            }
         }
     }
 }

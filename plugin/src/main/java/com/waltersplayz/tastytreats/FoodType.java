@@ -55,6 +55,28 @@ public enum FoodType {
         2.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.0, -0.35, 0.0, true,
         Set.of("grilledcheese", "cheese", "toastie", "grilled_toast")
+    ),
+    MOZZARELLA_STICKS(
+        "mozzarella_sticks",
+        "Mozzarella Sticks",
+        TextColor.color(0xFFC85A),
+        "Crispy golden sticks with stretchy melted cheese.",
+        "When eaten:",
+        6, 8.0F,
+        1.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.20, 4.0, false,
+        Set.of("mozzarella_stick", "mozzarella", "mozz_sticks", "cheese_sticks")
+    ),
+    BLOCK_OF_CHEESE(
+        "block_of_cheese",
+        "Block of Cheese",
+        TextColor.color(0xFFD83D),
+        "A whole block of cheese. Heavy and filling.",
+        "When eaten:",
+        12, 14.0F,
+        2.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, -0.40, 12.0, false,
+        Set.of("cheese_block", "blockcheese", "cheeseblock")
     );
 
     private final String id;

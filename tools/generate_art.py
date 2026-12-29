@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -63,6 +64,10 @@ class Canvas:
                     continue
                 if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0:
                     self.p(x, y, color)
+
+    def poly(self, points: list[tuple[int, int]], color: Color) -> None:
+        ImageDraw.Draw(self.img).polygon(points, fill=color)
+        self.px = self.img.load()
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -502,59 +507,523 @@ def make_grilled_cheese() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
+# Mozzarella Sticks
+# ---------------------------------------------------------------------------
+def thick_line(cv: Canvas, x0: int, y0: int, x1: int, y1: int, width: int, color: Color) -> None:
+    ImageDraw.Draw(cv.img).line((x0, y0, x1, y1), fill=color, width=width)
+    cv.px = cv.img.load()
+
+
+def make_mozzarella_sticks() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#4A2A08")
+    CRUMB_DARK = c("#8A5210")
+    CRUMB_SPOT = c("#A96A14")
+    GOLD_DARK = c("#C8851F")
+    GOLD = c("#EDB43A")
+    GOLD_LIGHT = c("#FFD866")
+    GOLD_HI = c("#FFEFA8")
+    MOZZ_OUT = c("#B8A26A")
+    MOZZ_SH = c("#E8D9AE")
+    MOZZ = c("#FFF6DC")
+    MOZZ_HI = c("#FFFFFF")
+    SAUCE_OUT = c("#6E1B0E")
+    SAUCE_DARK = c("#A32616")
+    SAUCE = c("#D23B22")
+    SAUCE_LIGHT = c("#F0654A")
+    SAUCE_HI = c("#FFB08A")
+    HERB = c("#5E9A3A")
+
+    def stick(x0: int, y0: int, x1: int, y1: int) -> None:
+        thick_line(cv, x0, y0, x1, y1, 9, OUT)
+        thick_line(cv, x0, y0, x1, y1, 7, CRUMB_DARK)
+        thick_line(cv, x0, y0, x1, y1, 5, GOLD)
+        thick_line(cv, x0 - 1, y0 - 1, x1 - 1, y1 - 1, 2, GOLD_LIGHT)
+
+    # Back stick runs from upper-left to lower-right.
+    stick(7, 6, 23, 22)
+    # Front stick runs from lower-left to upper-right.
+    stick(7, 25, 25, 7)
+
+    # Breadcrumb speckles: swap a deterministic subset of pixels.
+    for y in range(32):
+        for x in range(32):
+            r, g, b, a = cv.px[x, y]
+            if a == 0:
+                continue
+            if (r, g, b) == CRUMB_DARK[:3] and (x * 5 + y * 11) % 4 == 0:
+                cv.px[x, y] = GOLD_DARK
+            elif (r, g, b) == GOLD[:3] and (x * 7 + y * 3) % 5 == 0:
+                cv.px[x, y] = GOLD_HI
+            elif (r, g, b) == GOLD[:3] and (x * 3 + y * 7) % 7 == 0:
+                cv.px[x, y] = CRUMB_SPOT
+
+    # Mozzarella showing at the broken top end of the front stick.
+    cv.ellipse(23, 4, 28, 9, MOZZ_OUT)
+    cv.ellipse(24, 5, 27, 8, MOZZ)
+    cv.p(24, 5, MOZZ_HI)
+    cv.p(24, 6, MOZZ_HI)
+    cv.p(26, 8, MOZZ_SH)
+    # Soft cheese drip.
+    cv.vline(25, 9, 11, MOZZ_OUT)
+    cv.vline(26, 9, 12, MOZZ_OUT)
+    cv.vline(25, 9, 10, MOZZ)
+    cv.vline(26, 9, 11, MOZZ)
+    cv.p(25, 11, MOZZ_SH)
+    cv.p(26, 12, MOZZ_OUT)
+
+    # Marinara dipping cup at the bottom-right.
+    cv.rrect(21, 24, 30, 30, 2, SAUCE_OUT)
+    cv.rrect(22, 25, 29, 29, 1, SAUCE_DARK)
+    cv.ellipse(21, 23, 29, 27, SAUCE_OUT)
+    cv.ellipse(22, 24, 28, 26, SAUCE)
+    cv.ellipse(23, 24, 27, 25, SAUCE_LIGHT)
+    cv.hline(24, 26, 24, SAUCE_HI)
+    cv.p(23, 27, SAUCE_LIGHT)
+    cv.p(24, 28, SAUCE_LIGHT)
+    cv.p(27, 27, SAUCE)
+
+    # Herb flakes.
+    for x, y in [(5, 14), (6, 15), (17, 12), (19, 14), (12, 21)]:
+        cv.p(x, y, HERB)
+    return cv.img
+
+
+# ---------------------------------------------------------------------------
+# Block of Cheese
+# ---------------------------------------------------------------------------
+def make_block_of_cheese() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#5A3A08")
+    SHADE = c("#B87812")
+    DARK = c("#D99A16")
+    MID = c("#F0B92C")
+    BASE = c("#FFD446")
+    LIGHT = c("#FFE37F")
+    HI = c("#FFF5C4")
+    HOLE = c("#C98A16")
+    HOLE_DARK = c("#A96A0E")
+    HOLE_EDGE = c("#FFF0B0")
+
+    # Outline hexagon.
+    for points, color in [
+        ([(16, 1), (31, 8), (31, 23), (16, 31), (1, 23), (1, 8)], OUT),
+        ([(16, 4), (28, 9), (16, 14), (4, 9)], BASE),
+        ([(4, 11), (16, 16), (16, 28), (4, 22)], MID),
+        ([(16, 16), (28, 11), (28, 22), (16, 28)], DARK),
+        # Top face highlight covering the left half.
+        ([(16, 4), (22, 6), (10, 11), (4, 9)], LIGHT),
+    ]:
+        cv.poly(points, color)
+
+    # Top shine.
+    cv.hline(13, 17, 5, HI)
+    cv.p(12, 6, HI)
+    cv.p(18, 6, HI)
+    # Edge lights on the side faces.
+    cv.vline(5, 12, 21, LIGHT)
+    cv.vline(6, 13, 20, LIGHT)
+    cv.p(5, 12, HI)
+    cv.p(6, 13, HI)
+    cv.vline(28, 12, 20, SHADE)
+    cv.vline(27, 12, 20, SHADE)
+    cv.p(16, 16, LIGHT)
+    cv.p(17, 16, LIGHT)
+    cv.hline(5, 15, 22, SHADE)
+    cv.hline(17, 27, 22, SHADE)
+
+    # Holes on the top face.
+    for x0, y0, x1, y1 in [(8, 8, 11, 10), (18, 7, 21, 9), (13, 11, 15, 12)]:
+        cv.ellipse(x0, y0, x1, y1, HOLE)
+        cv.p(x0, y0, HOLE_DARK)
+        cv.p(x1, y1, HOLE_EDGE)
+    # Holes on the left face.
+    for x0, y0, x1, y1 in [(7, 14, 10, 17), (10, 19, 12, 21), (6, 19, 7, 20)]:
+        cv.ellipse(x0, y0, x1, y1, HOLE)
+        cv.p(x0, y0, HOLE_DARK)
+        cv.p(x1, y1, LIGHT)
+    # Holes on the right face.
+    for x0, y0, x1, y1 in [(19, 14, 22, 17), (21, 19, 24, 21), (18, 23, 20, 24)]:
+        cv.ellipse(x0, y0, x1, y1, HOLE_DARK)
+        cv.p(x0, y0, HOLE)
+        cv.p(x1, y1, MID)
+    return cv.img
+
+
+# ---------------------------------------------------------------------------
+# Cheese Armor item sprites
+# ---------------------------------------------------------------------------
+CHEESE_OUT = "#5A3A08"
+CHEESE_SHADE = "#C98A16"
+CHEESE_DARK = "#E0A420"
+CHEESE_BASE = "#FFD446"
+CHEESE_LIGHT = "#FFE37F"
+CHEESE_HI = "#FFF5C4"
+CHEESE_HOLE = "#C98A16"
+CHEESE_HOLE_DARK = "#A96A0E"
+CHEESE_HOLE_LIGHT = "#FFF0B0"
+
+
+def cheese_colors() -> dict[str, Color]:
+    return {
+        "out": c(CHEESE_OUT),
+        "shade": c(CHEESE_SHADE),
+        "dark": c(CHEESE_DARK),
+        "base": c(CHEESE_BASE),
+        "light": c(CHEESE_LIGHT),
+        "hi": c(CHEESE_HI),
+        "hole": c(CHEESE_HOLE),
+        "hole_dark": c(CHEESE_HOLE_DARK),
+        "hole_light": c(CHEESE_HOLE_LIGHT),
+    }
+
+
+def paint_hole(cv: Canvas, x0: int, y0: int, x1: int, y1: int, outline: Color, fill: Color, shine: Color) -> None:
+    cv.ellipse(x0, y0, x1, y1, outline)
+    if x1 - x0 >= 2 and y1 - y0 >= 2:
+        cv.ellipse(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill)
+    cv.p(x1, y1, shine)
+
+
+def make_cheese_helmet() -> Image.Image:
+    cv = Canvas()
+    col = cheese_colors()
+    OUT, SHADE, DARK = col["out"], col["shade"], col["dark"]
+    BASE, LIGHT, HI = col["base"], col["light"], col["hi"]
+    HOLE, HOLE_D, HOLE_L = col["hole_dark"], col["hole"], col["hole_light"]
+
+    # Outer silhouette: one round dome.
+    cv.rrect(4, 4, 27, 25, 10, OUT)
+    # Inner shell and lower shading band.
+    cv.rrect(5, 5, 26, 24, 9, SHADE)
+    # Main cheese fill.
+    cv.rrect(6, 6, 25, 22, 8, BASE)
+    # Soft top-left shine.
+    cv.ellipse(8, 5, 19, 12, LIGHT)
+    cv.hline(10, 14, 6, HI)
+    cv.p(9, 7, HI)
+    cv.p(8, 9, HI)
+
+    # Face opening: a small arched hole low in the dome.
+    cv.rrect(11, 16, 20, 26, 3, OUT)
+    cv.rrect(12, 18, 19, 30, 2, (0, 0, 0, 0))
+    cv.vline(11, 19, 25, OUT)
+    cv.vline(20, 19, 25, OUT)
+    # Brow highlight just above the opening.
+    cv.hline(8, 22, 15, LIGHT)
+    cv.p(13, 15, HI)
+    cv.p(17, 15, HI)
+    # Lower rim shading and cheek highlights.
+    cv.hline(6, 10, 24, SHADE)
+    cv.hline(21, 25, 24, SHADE)
+    cv.hline(5, 10, 23, LIGHT)
+    cv.hline(21, 26, 23, LIGHT)
+    cv.p(6, 22, HI)
+    cv.p(7, 22, HI)
+    cv.p(24, 21, DARK)
+    # A raised center ridge on the crown.
+    cv.vline(13, 6, 11, SHADE)
+    cv.vline(18, 6, 11, SHADE)
+    cv.p(13, 6, HI)
+    cv.p(18, 6, HI)
+    cv.hline(14, 17, 6, HI)
+    # Shade the right side of the dome.
+    for y in range(11, 22):
+        if cv.px[24, y][3] and cv.px[24, y] == BASE:
+            cv.p(24, y, DARK)
+    for y in range(9, 23):
+        if cv.px[25, y][3] and cv.px[25, y] == BASE:
+            cv.p(25, y, DARK)
+
+    # Cheese holes on the dome.
+    for x0, y0, x1, y1 in [(8, 8, 10, 10), (21, 9, 23, 11), (14, 11, 16, 12), (21, 16, 23, 17)]:
+        paint_hole(cv, x0, y0, x1, y1, HOLE, HOLE_D, HOLE_L)
+    return cv.img
+
+
+def make_cheese_chestplate() -> Image.Image:
+    cv = Canvas()
+    col = cheese_colors()
+    OUT, SHADE, DARK = col["out"], col["shade"], col["dark"]
+    BASE, LIGHT, HI = col["base"], col["light"], col["hi"]
+    HOLE, HOLE_D, HOLE_L = col["hole_dark"], col["hole"], col["hole_light"]
+
+    # Torso and shoulder pads.
+    cv.rrect(8, 6, 23, 27, 5, OUT)
+    cv.rrect(9, 7, 22, 26, 4, BASE)
+    cv.rrect(2, 9, 11, 19, 4, OUT)
+    cv.rrect(20, 9, 29, 19, 4, OUT)
+    cv.rrect(3, 10, 10, 18, 3, BASE)
+    cv.rrect(21, 10, 28, 18, 3, BASE)
+
+    # Neck collar with a dark rim.
+    cv.rrect(12, 4, 19, 10, 4, OUT)
+    cv.rrect(13, 6, 18, 11, 3, (0, 0, 0, 0))
+    cv.p(12, 4, SHADE)
+    cv.p(19, 4, SHADE)
+
+    # Shading and trim.
+    cv.hline(10, 21, 24, DARK)
+    cv.hline(10, 21, 25, SHADE)
+    cv.vline(15, 11, 23, SHADE)
+    cv.vline(16, 11, 23, LIGHT)
+    cv.hline(4, 8, 11, LIGHT)
+    cv.hline(22, 26, 11, LIGHT)
+    cv.p(4, 12, HI)
+    cv.p(27, 17, DARK)
+    cv.hline(9, 11, 19, SHADE)
+    cv.hline(20, 22, 19, SHADE)
+    cv.hline(21, 23, 9, LIGHT)
+    cv.p(12, 8, HI)
+    cv.p(13, 8, HI)
+    cv.p(14, 9, HI)
+
+    # Cheese holes on the chest and pads.
+    for x0, y0, x1, y1 in [
+        (11, 12, 14, 14), (18, 13, 20, 15),
+        (11, 19, 13, 21), (18, 19, 21, 21),
+        (4, 13, 6, 15), (25, 13, 27, 15),
+    ]:
+        paint_hole(cv, x0, y0, x1, y1, HOLE, HOLE_D, HOLE_L)
+    return cv.img
+
+
+def make_cheese_leggings() -> Image.Image:
+    cv = Canvas()
+    col = cheese_colors()
+    OUT, SHADE, DARK = col["out"], col["shade"], col["dark"]
+    BASE, LIGHT, HI = col["base"], col["light"], col["hi"]
+    HOLE, HOLE_D, HOLE_L = col["hole_dark"], col["hole"], col["hole_light"]
+
+    # Waist and waistband.
+    cv.rrect(7, 5, 24, 14, 3, OUT)
+    cv.rrect(8, 6, 23, 13, 2, DARK)
+    cv.rrect(8, 9, 23, 13, 2, BASE)
+    cv.hline(9, 22, 6, LIGHT)
+    cv.p(10, 6, HI)
+    cv.p(11, 6, HI)
+    cv.hline(9, 22, 9, SHADE)
+    # Little knot at the center of the waistband.
+    cv.rect(14, 6, 17, 9, SHADE)
+    cv.rect(15, 6, 16, 8, LIGHT)
+    cv.p(15, 6, HI)
+
+    # Left and right legs.
+    cv.rrect(7, 12, 14, 28, 3, OUT)
+    cv.rrect(17, 12, 24, 28, 3, OUT)
+    cv.rrect(8, 13, 13, 27, 2, BASE)
+    cv.rrect(18, 13, 23, 27, 2, BASE)
+    # Shading at the outer edges and cuffs.
+    cv.vline(8, 16, 25, SHADE)
+    cv.vline(23, 16, 25, SHADE)
+    cv.hline(9, 12, 26, SHADE)
+    cv.hline(19, 22, 26, SHADE)
+    cv.hline(9, 11, 20, LIGHT)
+    cv.hline(20, 22, 20, LIGHT)
+    cv.p(9, 19, HI)
+    cv.p(20, 19, HI)
+
+    # Cheese holes.
+    for x0, y0, x1, y1 in [
+        (9, 14, 11, 16), (10, 21, 12, 23),
+        (19, 14, 21, 16), (19, 21, 21, 23),
+        (18, 6, 20, 8),
+    ]:
+        paint_hole(cv, x0, y0, x1, y1, HOLE, HOLE_D, HOLE_L)
+    return cv.img
+
+
+def make_cheese_boots() -> Image.Image:
+    cv = Canvas()
+    col = cheese_colors()
+    OUT, SHADE, DARK = col["out"], col["shade"], col["dark"]
+    BASE, LIGHT, HI = col["base"], col["light"], col["hi"]
+    HOLE, HOLE_D, HOLE_L = col["hole_dark"], col["hole"], col["hole_light"]
+
+    # Left boot: shaft and toe.
+    cv.rrect(4, 7, 11, 24, 2, OUT)
+    cv.rrect(4, 19, 14, 28, 3, OUT)
+    cv.rrect(5, 8, 10, 23, 1, BASE)
+    cv.rrect(5, 20, 13, 27, 2, BASE)
+    # Right boot: shaft and toe.
+    cv.rrect(20, 7, 27, 24, 2, OUT)
+    cv.rrect(17, 19, 27, 28, 3, OUT)
+    cv.rrect(21, 8, 26, 23, 1, BASE)
+    cv.rrect(18, 20, 26, 27, 2, BASE)
+
+    # Cuff bands.
+    cv.hline(5, 10, 8, LIGHT)
+    cv.hline(5, 10, 9, HI)
+    cv.hline(5, 10, 11, SHADE)
+    cv.hline(21, 26, 8, LIGHT)
+    cv.hline(21, 26, 9, HI)
+    cv.hline(21, 26, 11, SHADE)
+    # Soles and toe shine.
+    cv.hline(5, 13, 26, SHADE)
+    cv.hline(18, 26, 26, SHADE)
+    cv.hline(6, 12, 27, DARK)
+    cv.hline(18, 25, 27, DARK)
+    cv.hline(10, 12, 21, LIGHT)
+    cv.p(11, 21, HI)
+    cv.hline(18, 20, 21, LIGHT)
+    cv.p(19, 21, HI)
+    cv.vline(9, 12, 19, SHADE)
+    cv.vline(22, 12, 19, SHADE)
+
+    # Cheese holes.
+    for x0, y0, x1, y1 in [
+        (6, 13, 8, 15), (22, 13, 24, 15),
+        (8, 22, 10, 23), (20, 22, 22, 23),
+    ]:
+        paint_hole(cv, x0, y0, x1, y1, HOLE, HOLE_D, HOLE_L)
+    return cv.img
+
+
+# ---------------------------------------------------------------------------
+# Worn Cheese Armor equipment textures (64x32)
+# ---------------------------------------------------------------------------
+def paint_cheese_face(img: Image.Image, x0: int, y0: int, w: int, h: int, seed: int) -> None:
+    rng = random.Random(seed)
+    px = img.load()
+    base, light, shade, dark = c(CHEESE_BASE), c(CHEESE_LIGHT), c(CHEESE_SHADE), c(CHEESE_DARK)
+    hole, hole_dark = c(CHEESE_HOLE), c(CHEESE_HOLE_DARK)
+    for y in range(h):
+        for x in range(w):
+            color = base
+            if (x * 5 + y * 3 + seed) % 7 == 0:
+                color = dark
+            if y == 0 or x == 0:
+                color = light
+            if y == h - 1 or x == w - 1:
+                color = shade
+            px[x0 + x, y0 + y] = color
+
+    placed: list[tuple[int, int, int, int]] = []
+    for _ in range(3):
+        if w >= 8 and h >= 8:
+            hw, hh = rng.randint(2, 3), rng.randint(2, 3)
+        elif w >= 6 and h >= 6:
+            hw, hh = 2, 2
+        elif w >= 4 and h >= 8:
+            hw, hh = 2, rng.randint(2, 3)
+        else:
+            continue
+        lx = rng.randint(1, max(1, w - hw - 1))
+        ly = rng.randint(1, max(1, h - hh - 1))
+        rect = (lx, ly, lx + hw, ly + hh)
+        if any(not (rect[2] <= p[0] or rect[0] >= p[2] or rect[3] <= p[1] or rect[1] >= p[3]) for p in placed):
+            continue
+        placed.append(rect)
+        for yy in range(ly, ly + hh):
+            for xx in range(lx, lx + hw):
+                px[x0 + xx, y0 + yy] = hole
+        for xx in range(lx, lx + hw):
+            px[x0 + xx, y0 + ly + hh - 1] = hole_dark
+        px[x0 + lx, y0 + ly] = shade
+
+
+def make_cheese_worn_textures() -> tuple[Image.Image, Image.Image]:
+    humanoid = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    leggings = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    base, light = c(CHEESE_BASE), c(CHEESE_LIGHT)
+    # Solid cheese fill under every face so no skin shows through.
+    for img, x1, y1 in [(humanoid, 55, 31), (leggings, 39, 31)]:
+        px = img.load()
+        y_start = 0 if img is humanoid else 16
+        for y in range(y_start, y1 + 1):
+            for x in range(0, x1 + 1):
+                px[x, y] = light if (x * 3 + y * 5) % 11 == 0 else base
+
+    head_faces = [
+        (8, 0, 8, 8, 1), (16, 0, 8, 8, 2), (0, 8, 8, 8, 3),
+        (8, 8, 8, 8, 4), (16, 8, 8, 8, 5), (24, 8, 8, 8, 6),
+    ]
+    body_faces = [
+        (20, 16, 8, 4, 7), (28, 16, 8, 4, 8), (16, 20, 4, 12, 9),
+        (20, 20, 8, 12, 10), (28, 20, 4, 12, 11), (32, 20, 8, 12, 12),
+    ]
+    arm_faces = [
+        (44, 16, 4, 4, 13), (48, 16, 4, 4, 14), (40, 20, 4, 12, 15),
+        (44, 20, 4, 12, 16), (48, 20, 4, 12, 17), (52, 20, 4, 12, 18),
+    ]
+    leg_faces = [
+        (4, 16, 4, 4, 19), (8, 16, 4, 4, 20), (0, 20, 4, 12, 21),
+        (4, 20, 4, 12, 22), (8, 20, 4, 12, 23), (12, 20, 4, 12, 24),
+    ]
+    for face in head_faces + body_faces + arm_faces + leg_faces:
+        paint_cheese_face(humanoid, *face)
+    for face in body_faces + leg_faces:
+        paint_cheese_face(leggings, *face)
+    return humanoid, leggings
+
+
+def write_cheese_equipment_json() -> None:
+    path = PACK / "assets" / "foodpack" / "equipment" / "cheese.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '{\n'
+        '  "layers": {\n'
+        '    "humanoid": [\n'
+        '      {\n'
+        '        "texture": "foodpack:cheese"\n'
+        '      }\n'
+        '    ],\n'
+        '    "humanoid_leggings": [\n'
+        '      {\n'
+        '        "texture": "foodpack:cheese"\n'
+        '      }\n'
+        '    ]\n'
+        '  }\n'
+        '}\n',
+        encoding="utf-8",
+    )
+
+
+# ---------------------------------------------------------------------------
 # Pack icon and README preview
 # ---------------------------------------------------------------------------
 def make_icon(sprites: dict[str, Image.Image]) -> Image.Image:
     size = 128
     icon = Image.new("RGBA", (size, size), c("#152A2B"))
     px = icon.load()
-    # Warm radial checker background.
     for y in range(size):
         for x in range(size):
-            checker = ((x // 8) + (y // 8)) % 2 == 0
-            if checker:
-                px[x, y] = c("#1B3535")
-            else:
-                px[x, y] = c("#173030")
-    # Inner panel.
+            px[x, y] = c("#1B3535") if ((x // 8) + (y // 8)) % 2 == 0 else c("#173030")
     d = ImageDraw.Draw(icon)
     d.rounded_rectangle((5, 5, 122, 122), radius=14, fill=c("#21423E"), outline=c("#E3A53A"), width=3)
     d.rounded_rectangle((10, 10, 117, 117), radius=10, outline=c("#8C5B22"), width=1)
-    # Subtle corner sparkles.
     for x, y in [(17, 17), (110, 19), (19, 105), (108, 108), (64, 15)]:
         d.rectangle((x - 1, y - 1, x + 1, y + 1), fill=c("#FFD66B"))
-    # Place the three sprites at different scales (nearest-neighbour for crisp pixels).
-    burger = sprites["burger"].resize((80, 80), Image.Resampling.NEAREST)
-    juice = sprites["orange_juice"].resize((64, 64), Image.Resampling.NEAREST)
-    cheese = sprites["grilled_cheese"].resize((64, 64), Image.Resampling.NEAREST)
-    icon.alpha_composite(burger, (3, 20))
-    icon.alpha_composite(cheese, (8, 62))
-    icon.alpha_composite(juice, (68, 40))
+
+    def place(name: str, box: int, x: int, y: int) -> None:
+        sprite = sprites[name].resize((box, box), Image.Resampling.NEAREST)
+        icon.alpha_composite(sprite, (x, y))
+
+    place("burger", 60, 12, 14)
+    place("orange_juice", 50, 74, 14)
+    place("grilled_cheese", 50, 14, 70)
+    place("cheese_helmet", 50, 72, 70)
     return icon
 
 
 def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
-    width, height = 1200, 600
+    width, height = 1200, 960
     base = Image.new("RGBA", (width, height), c("#101F21"))
     d = ImageDraw.Draw(base)
-    # Background gradient bands.
     for y in range(height):
         t = y / height
         d.line((0, y, width, y), fill=(int(13 + 10 * t), int(26 + 18 * t), int(28 + 16 * t), 255))
-    # Soft checker pattern (composited so the background stays opaque).
     overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
     for y in range(0, height, 40):
         for x in range(0, width, 40):
             if (x // 40 + y // 40) % 2 == 0:
                 od.rectangle((x, y, x + 39, y + 39), fill=(255, 255, 255, 7))
-    # Soft glow behind the cards.
     glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.ellipse((120, 30, 1080, 590), fill=(49, 131, 119, 28))
+    gd.ellipse((100, 30, 1100, 930), fill=(49, 131, 119, 28))
     img = Image.alpha_composite(Image.alpha_composite(base, overlay), glow)
     d = ImageDraw.Draw(img)
-    # Header and footer accents.
     d.rectangle((0, 0, width, 8), fill=c("#E3A53A"))
     d.rectangle((0, height - 8, width, height), fill=c("#2E7D74"))
 
@@ -563,68 +1032,93 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
         title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 34)
         sub_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 34)
         card_title = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 16)
+        card_title_small = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 13)
         badge_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 11)
-        card_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 31)
-        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 26)
+        card_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 27)
+        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 25)
+        footer_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 27)
     except OSError:
-        title_font = sub_font = card_title = badge_font = card_font = small_font = ImageFont.load_default()
+        title_font = sub_font = card_title = card_title_small = badge_font = card_font = small_font = footer_font = ImageFont.load_default()
 
-    d.text((46, 34), "TASTY TREATS", font=title_font, fill=c("#FFF4D6"))
-    d.text((48, 84), "Minecraft Java 26.2  /  Paper 26.2 + Java 25  /  Resource Pack + Plugin", font=sub_font, fill=c("#A9CCC5"))
-    # Right-side tag.
-    d.rounded_rectangle((906, 40, 1154, 78), radius=8, fill=c("#1A3334"), outline=c("#3A6763"), width=2)
-    d.text((928, 52), "3 FOODS  /  3 MINUTES", font=badge_font, fill=c("#FFD66B"))
+    d.text((46, 30), "TASTY TREATS", font=title_font, fill=c("#FFF4D6"))
+    d.text((48, 80), "Minecraft Java 26.2  /  Paper 26.2 + Java 25  /  Resource Pack + Plugin", font=sub_font, fill=c("#A9CCC5"))
+    badge_text = "5 FOODS + CHEESE ARMOR"
+    bb = d.textbbox((0, 0), badge_text, font=badge_font)
+    bw = bb[2] - bb[0]
+    bx1 = 1154
+    bx0 = bx1 - bw - 36
+    d.rounded_rectangle((bx0, 38, bx1, 76), radius=8, fill=c("#1A3334"), outline=c("#3A6763"), width=2)
+    d.text((bx0 + 18, 50), badge_text, font=badge_font, fill=c("#FFD66B"))
 
-    cards = [
-        ("burger", "Burger", "#FFB347", ["+35% size", "-25% movement speed", "+8 max health (4 hearts)"], "Big, tough, and slow for 3:00"),
-        ("orange_juice", "Orange Juice", "#FF9F43", ["-30% size", "+35% movement speed", "Drinkable bottle"], "Small, quick, and zesty for 3:00"),
-        ("grilled_cheese", "Grilled Cheese", "#FFD66B", ["-35% movement speed", "Regeneration I"], "Slow and healing for 3:00"),
-    ]
-    card_w, card_h, gap = 356, 400, 22
+    card_w, card_h, gap = 356, 350, 22
     start_x = (width - (card_w * 3 + gap * 2)) // 2
-    top = 136
-    for i, (key, name, accent, lines, blurb) in enumerate(cards):
-        x0 = start_x + i * (card_w + gap)
-        # Card shadow and body.
+    rows = [130, 498]
+    cards = [
+        (0, "burger", "Burger", "#FFB347", ["+35% size", "-25% movement speed", "+8 max health (4 hearts)"], "Big, tough, and slow for 3:00", "3:00"),
+        (0, "orange_juice", "Orange Juice", "#FF9F43", ["-30% size", "+35% movement speed", "Drinkable bottle"], "Small, quick, and zesty for 3:00", "3:00"),
+        (0, "grilled_cheese", "Grilled Cheese", "#FFD66B", ["-35% movement speed", "Regeneration I"], "Slow and healing for 3:00", "3:00"),
+        (1, "mozzarella_sticks", "Mozzarella Sticks", "#FFC85A", ["+20% movement speed", "+4 max health (2 hearts)"], "Crisp, melty, and quick for 3:00", "3:00"),
+        (1, "block_of_cheese", "Block of Cheese", "#FFD83D", ["-40% movement speed", "+12 max health (6 hearts)"], "A heavy cheese feast for 3:00", "3:00"),
+        (1, "cheese_armor", "Cheese Armor", "#FFE066", ["+30 armor, +20 toughness", "Protection IV on every piece", "Set: Resistance II, Fire Res."], "The best armor in the world", "SET"),
+    ]
+    row_index = {0: 0, 1: 0}
+    for row, key, name, accent, lines, blurb, pill in cards:
+        index = row_index[row]
+        row_index[row] += 1
+        x0 = start_x + index * (card_w + gap)
+        top = rows[row]
         d.rounded_rectangle((x0 + 4, top + 6, x0 + card_w + 4, top + card_h + 6), radius=20, fill=(3, 10, 11, 110))
         d.rounded_rectangle((x0, top, x0 + card_w, top + card_h), radius=20, fill=c("#183032"), outline=c("#37605D"), width=2)
-        # Card header.
-        d.rounded_rectangle((x0 + 2, top + 2, x0 + card_w - 2, top + 66), radius=18, fill=c("#203D3E"))
-        d.rectangle((x0 + 2, top + 42, x0 + card_w - 2, top + 66), fill=c("#203D3E"))
-        d.line((x0 + 2, top + 66, x0 + card_w - 2, top + 66), fill=c("#3D6A66"), width=2)
-        d.rectangle((x0 + 22, top + 22, x0 + 27, top + 47), fill=c(accent))
-        d.text((x0 + 38, top + 26), name, font=card_title, fill=c(accent))
-        # Duration pill.
-        pill_text = "3:00"
-        tb = d.textbbox((0, 0), pill_text, font=badge_font)
+        d.rounded_rectangle((x0 + 2, top + 2, x0 + card_w - 2, top + 60), radius=18, fill=c("#203D3E"))
+        d.rectangle((x0 + 2, top + 40, x0 + card_w - 2, top + 60), fill=c("#203D3E"))
+        d.line((x0 + 2, top + 60, x0 + card_w - 2, top + 60), fill=c("#3D6A66"), width=2)
+        d.rectangle((x0 + 20, top + 20, x0 + 25, top + 42), fill=c(accent))
+        name_font = card_title_small if len(name) > 11 else card_title
+        d.text((x0 + 34, top + (25 if len(name) > 11 else 22)), name, font=name_font, fill=c(accent))
+        tb = d.textbbox((0, 0), pill, font=badge_font)
         pw = tb[2] - tb[0] + 18
-        d.rounded_rectangle((x0 + card_w - pw - 18, top + 20, x0 + card_w - 18, top + 50), radius=10, fill=c("#152A2B"), outline=c("#3D6A66"), width=1)
-        d.text((x0 + card_w - pw - 9, top + 29), pill_text, font=badge_font, fill=c("#A9CCC5"))
+        d.rounded_rectangle((x0 + card_w - pw - 14, top + 18, x0 + card_w - 14, top + 44), radius=9, fill=c("#152A2B"), outline=c("#3D6A66"), width=1)
+        d.text((x0 + card_w - pw - 5, top + 26), pill, font=badge_font, fill=c("#A9CCC5"))
 
-        # Sprite with pixel-art drop shadow.
-        sprite = sprites[key].resize((192, 192), Image.Resampling.NEAREST)
-        shadow = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
-        shadow.putalpha(sprite.getchannel("A").point(lambda a: int(a * 0.35)))
-        sx = x0 + (card_w - 192) // 2
-        sy = top + 82
-        img.alpha_composite(shadow, (sx + 5, sy + 7))
-        img.alpha_composite(sprite, (sx, sy))
-        d = ImageDraw.Draw(img)
+        if key == "cheese_armor":
+            pieces = ["cheese_helmet", "cheese_chestplate", "cheese_leggings", "cheese_boots"]
+            cell, cell_gap = 68, 8
+            gx = x0 + (card_w - (cell * 2 + cell_gap)) // 2
+            gy = top + 66
+            for i, piece in enumerate(pieces):
+                px0 = gx + (i % 2) * (cell + cell_gap)
+                py0 = gy + (i // 2) * (cell + cell_gap)
+                sprite = sprites[piece].resize((cell, cell), Image.Resampling.NEAREST)
+                img.alpha_composite(sprite, (px0, py0))
+            d = ImageDraw.Draw(img)
+            line_y = top + 228
+        else:
+            sprite = sprites[key].resize((160, 160), Image.Resampling.NEAREST)
+            shadow = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+            shadow.putalpha(sprite.getchannel("A").point(lambda a: int(a * 0.35)))
+            sx = x0 + (card_w - 160) // 2
+            sy = top + 68
+            img.alpha_composite(shadow, (sx + 5, sy + 7))
+            img.alpha_composite(sprite, (sx, sy))
+            d = ImageDraw.Draw(img)
+            line_y = top + 236
 
-        # Effect list.
-        ly = top + 286
         for line in lines:
             col = c("#FF8A6B") if line.startswith("-") else c("#9FE07A")
-            d.ellipse((x0 + 26, ly + 10, x0 + 32, ly + 16), fill=col)
-            d.text((x0 + 42, ly), line, font=card_font, fill=c("#E6F1EE"))
-            ly += 27
-        d.line((x0 + 24, top + 364, x0 + card_w - 24, top + 364), fill=c("#2D504E"), width=1)
-        d.text((x0 + 24, top + 368), blurb, font=small_font, fill=c("#8FB3AD"))
-    # Footer hint.
+            d.ellipse((x0 + 24, line_y + 9, x0 + 30, line_y + 15), fill=col)
+            d.text((x0 + 39, line_y), line, font=card_font, fill=c("#E6F1EE"))
+            line_y += 26
+        d.line((x0 + 22, top + 314, x0 + card_w - 22, top + 314), fill=c("#2D504E"), width=1)
+        d.text((x0 + 22, top + 320), blurb, font=small_font, fill=c("#8FB3AD"))
+
     d = ImageDraw.Draw(img)
-    hint = "Give items in game:  /customfoods give <player> <burger|orange_juice|grilled_cheese>"
-    tb = d.textbbox((0, 0), hint, font=small_font)
-    d.text(((width - (tb[2] - tb[0])) // 2, 556), hint, font=small_font, fill=c("#7EA29C"))
+    hints = [
+        "Foods:  /customfoods give <player> <food> [amount]   -   five foods, 3:00 effects",
+        "Armor:  /customfoods armor <player> [piece]   -   no piece gives the full set",
+    ]
+    for i, hint in enumerate(hints):
+        tb = d.textbbox((0, 0), hint, font=footer_font)
+        d.text(((width - (tb[2] - tb[0])) // 2, 868 + i * 30), hint, font=footer_font, fill=c("#7EA29C"))
     return img
 
 
@@ -635,14 +1129,27 @@ def main() -> None:
         "burger": make_burger(),
         "orange_juice": make_orange_juice(),
         "grilled_cheese": make_grilled_cheese(),
+        "mozzarella_sticks": make_mozzarella_sticks(),
+        "block_of_cheese": make_block_of_cheese(),
+        "cheese_helmet": make_cheese_helmet(),
+        "cheese_chestplate": make_cheese_chestplate(),
+        "cheese_leggings": make_cheese_leggings(),
+        "cheese_boots": make_cheese_boots(),
     }
     for name, sprite in sprites.items():
         sprite.save(ITEM_DIR / f"{name}.png")
+    humanoid, leggings = make_cheese_worn_textures()
+    EQUIP_DIR = PACK / "assets" / "foodpack" / "textures" / "entity" / "equipment"
+    (EQUIP_DIR / "humanoid").mkdir(parents=True, exist_ok=True)
+    (EQUIP_DIR / "humanoid_leggings").mkdir(parents=True, exist_ok=True)
+    humanoid.save(EQUIP_DIR / "humanoid" / "cheese.png")
+    leggings.save(EQUIP_DIR / "humanoid_leggings" / "cheese.png")
+    write_cheese_equipment_json()
     icon = make_icon(sprites)
     icon.save(PACK / "pack.png")
     preview = make_preview(sprites)
     preview.save(DOCS / "preview.png")
-    print("Wrote textures, pack icon and preview.")
+    print("Wrote textures, worn armor layers, equipment asset, pack icon and preview.")
 
 
 if __name__ == "__main__":

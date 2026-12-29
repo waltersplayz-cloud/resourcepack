@@ -6,11 +6,11 @@
 
   <groupId>com.waltersplayz</groupId>
   <artifactId>tastytreats</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <packaging>jar</packaging>
 
   <name>TastyTreats</name>
-  <description>Custom edible foods with 3-minute effects for Paper 26.2.</description>
+  <description>Custom foods with 3-minute effects and the Cheese Armor set for Paper 26.2.</description>
 
   <properties>
     <maven.compiler.release>25</maven.compiler.release>

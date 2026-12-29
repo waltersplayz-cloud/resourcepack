@@ -9,13 +9,15 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-/** Connects Bukkit events to the food effect service. */
+/** Connects Bukkit events to the food effect service and the cheese armor service. */
 public final class FoodListener implements Listener {
 
     private final FoodService foodService;
+    private final ArmorService armorService;
 
-    public FoodListener(FoodService foodService) {
+    public FoodListener(FoodService foodService, ArmorService armorService) {
         this.foodService = foodService;
+        this.armorService = armorService;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -36,10 +38,12 @@ public final class FoodListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
         foodService.suspend(event.getPlayer());
+        armorService.suspend(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent event) {
         foodService.clear(event.getEntity(), false);
+        armorService.suspend(event.getEntity());
     }
 }

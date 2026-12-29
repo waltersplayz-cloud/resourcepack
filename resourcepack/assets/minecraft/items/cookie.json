@@ -24,6 +24,20 @@
           "type": "minecraft:model",
           "model": "foodpack:item/grilled_cheese"
         }
+      },
+      {
+        "when": "mozzarella_sticks",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/mozzarella_sticks"
+        }
+      },
+      {
+        "when": "block_of_cheese",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/block_of_cheese"
+        }
       }
     ],
     "fallback": {

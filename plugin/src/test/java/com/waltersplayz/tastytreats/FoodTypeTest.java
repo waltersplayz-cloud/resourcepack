@@ -1,12 +1,17 @@
 package com.waltersplayz.tastytreats;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 class FoodTypeTest {
@@ -19,15 +24,24 @@ class FoodTypeTest {
         assertEquals("Orange Juice", FoodType.ORANGE_JUICE.displayName());
         assertEquals("grilled_cheese", FoodType.GRILLED_CHEESE.id());
         assertEquals("Grilled Cheese", FoodType.GRILLED_CHEESE.displayName());
+        assertEquals("mozzarella_sticks", FoodType.MOZZARELLA_STICKS.id());
+        assertEquals("Mozzarella Sticks", FoodType.MOZZARELLA_STICKS.displayName());
+        assertEquals("block_of_cheese", FoodType.BLOCK_OF_CHEESE.id());
+        assertEquals("Block of Cheese", FoodType.BLOCK_OF_CHEESE.displayName());
 
         assertEquals(Optional.of(FoodType.BURGER), FoodType.byId("Hamburger"));
         assertEquals(Optional.of(FoodType.ORANGE_JUICE), FoodType.byId("orange-juice"));
         assertEquals(Optional.of(FoodType.ORANGE_JUICE), FoodType.byId("OJ"));
         assertEquals(Optional.of(FoodType.GRILLED_CHEESE), FoodType.byId("grilled cheese"));
         assertEquals(Optional.of(FoodType.GRILLED_CHEESE), FoodType.byId("grilled_cheese"));
+        assertEquals(Optional.of(FoodType.MOZZARELLA_STICKS), FoodType.byId("mozzarella sticks"));
+        assertEquals(Optional.of(FoodType.MOZZARELLA_STICKS), FoodType.byId("Mozzarella"));
+        assertEquals(Optional.of(FoodType.BLOCK_OF_CHEESE), FoodType.byId("block of cheese"));
+        assertEquals(Optional.of(FoodType.BLOCK_OF_CHEESE), FoodType.byId("cheese-block"));
         assertTrue(FoodType.byId("pizza").isEmpty());
         assertTrue(FoodType.byId(null).isEmpty());
         assertTrue(FoodType.byId("  ").isEmpty());
+        assertEquals(5, FoodType.values().length);
     }
 
     @Test
@@ -42,6 +56,12 @@ class FoodTypeTest {
         assertEquals(-0.35, FoodType.GRILLED_CHEESE.speedMultiplier(), 1.0e-9);
         assertEquals(0.0, FoodType.GRILLED_CHEESE.healthBonus(), 1.0e-9);
         assertTrue(FoodType.GRILLED_CHEESE.regenerates());
+        assertEquals(0.0, FoodType.MOZZARELLA_STICKS.scaleBonus(), 1.0e-9);
+        assertEquals(0.20, FoodType.MOZZARELLA_STICKS.speedMultiplier(), 1.0e-9);
+        assertEquals(4.0, FoodType.MOZZARELLA_STICKS.healthBonus(), 1.0e-9);
+        assertEquals(0.0, FoodType.BLOCK_OF_CHEESE.scaleBonus(), 1.0e-9);
+        assertEquals(-0.40, FoodType.BLOCK_OF_CHEESE.speedMultiplier(), 1.0e-9);
+        assertEquals(12.0, FoodType.BLOCK_OF_CHEESE.healthBonus(), 1.0e-9);
 
         String burgerLore = plainLines(FoodType.BURGER.loreLines());
         assertTrue(burgerLore.contains("+35% Size"));
@@ -59,6 +79,18 @@ class FoodTypeTest {
         assertTrue(cheeseLore.contains("-35% Movement Speed"));
         assertTrue(cheeseLore.contains("Regeneration I"));
         assertTrue(cheeseLore.contains("Duration: 3:00"));
+
+        String sticksLore = plainLines(FoodType.MOZZARELLA_STICKS.loreLines());
+        assertTrue(sticksLore.contains("+20% Movement Speed"));
+        assertTrue(sticksLore.contains("+4 Max Health (2 hearts)"));
+        assertTrue(sticksLore.contains("Duration: 3:00"));
+        assertTrue(FoodType.MOZZARELLA_STICKS.summary().contains("+20% speed, +4 max health"));
+
+        String blockLore = plainLines(FoodType.BLOCK_OF_CHEESE.loreLines());
+        assertTrue(blockLore.contains("-40% Movement Speed"));
+        assertTrue(blockLore.contains("+12 Max Health (6 hearts)"));
+        assertTrue(blockLore.contains("Duration: 3:00"));
+        assertTrue(FoodType.BLOCK_OF_CHEESE.summary().contains("-40% speed, +12 max health"));
     }
 
     @Test
@@ -71,6 +103,73 @@ class FoodTypeTest {
         assertEquals("0:01", FoodService.formatDuration(1L));
         assertEquals("0:00", FoodService.formatDuration(0L));
         assertEquals("0:00", FoodService.formatDuration(-500L));
+    }
+
+    @Test
+    void cheeseArmorValuesAndLoreAreStable() {
+        assertEquals(4, CheeseArmorPiece.values().length);
+        assertEquals("cheese_helmet", CheeseArmorPiece.HELMET.id());
+        assertEquals(Material.DIAMOND_HELMET, CheeseArmorPiece.HELMET.material());
+        assertEquals("cheese_chestplate", CheeseArmorPiece.CHESTPLATE.id());
+        assertEquals(Material.DIAMOND_CHESTPLATE, CheeseArmorPiece.CHESTPLATE.material());
+        assertEquals("cheese_leggings", CheeseArmorPiece.LEGGINGS.id());
+        assertEquals(Material.DIAMOND_LEGGINGS, CheeseArmorPiece.LEGGINGS.material());
+        assertEquals("cheese_boots", CheeseArmorPiece.BOOTS.id());
+        assertEquals(Material.DIAMOND_BOOTS, CheeseArmorPiece.BOOTS.material());
+
+        double totalArmor = 0.0;
+        double totalToughness = 0.0;
+        double totalKnockback = 0.0;
+        Set<String> ids = new HashSet<>();
+        for (CheeseArmorPiece piece : CheeseArmorPiece.values()) {
+            assertTrue(ids.add(piece.id()), "duplicate armor id " + piece.id());
+            totalArmor += piece.armor();
+            totalToughness += piece.toughness();
+            totalKnockback += piece.knockbackResistance();
+            assertEquals(4, piece.enchantmentLevels().get("protection"));
+            assertEquals(3, piece.enchantmentLevels().get("unbreaking"));
+            assertEquals(1, piece.enchantmentLevels().get("mending"));
+            assertNotNull(piece.displayNameComponent());
+            String lore = plainLines(piece.loreLines());
+            assertTrue(lore.contains("Full set bonus:"));
+            assertTrue(lore.contains("Resistance II"));
+            assertTrue(lore.contains("Fire Resistance"));
+            assertTrue(lore.contains("The best armor in the world."));
+        }
+        // Minecraft 26.2 caps armor at 30, toughness at 20, and knockback resistance at 1.0.
+        assertEquals(30.0, totalArmor, 1.0e-9);
+        assertEquals(20.0, totalToughness, 1.0e-9);
+        assertEquals(1.0, totalKnockback, 1.0e-9);
+        assertEquals(5.0, CheeseArmorPiece.HELMET.armor(), 1.0e-9);
+        assertEquals(4.0, CheeseArmorPiece.HELMET.toughness(), 1.0e-9);
+        assertEquals(11.0, CheeseArmorPiece.CHESTPLATE.armor(), 1.0e-9);
+        assertEquals(7.0, CheeseArmorPiece.CHESTPLATE.toughness(), 1.0e-9);
+        assertEquals(9.0, CheeseArmorPiece.LEGGINGS.armor(), 1.0e-9);
+        assertEquals(5.0, CheeseArmorPiece.LEGGINGS.toughness(), 1.0e-9);
+        assertEquals(5.0, CheeseArmorPiece.BOOTS.armor(), 1.0e-9);
+        assertEquals(4.0, CheeseArmorPiece.BOOTS.toughness(), 1.0e-9);
+        assertEquals(3, CheeseArmorPiece.HELMET.enchantmentLevels().get("respiration"));
+        assertEquals(1, CheeseArmorPiece.HELMET.enchantmentLevels().get("aqua_affinity"));
+        assertEquals(4, CheeseArmorPiece.BOOTS.enchantmentLevels().get("feather_falling"));
+        assertEquals(3, CheeseArmorPiece.BOOTS.enchantmentLevels().get("depth_strider"));
+        assertEquals(3, CheeseArmorPiece.BOOTS.enchantmentLevels().get("soul_speed"));
+        assertEquals(3, CheeseArmorPiece.CHESTPLATE.enchantmentLevels().get("thorns"));
+        assertEquals(3, CheeseArmorPiece.LEGGINGS.enchantmentLevels().get("swift_sneak"));
+        assertEquals(5, CheeseArmorPiece.HELMET.enchantmentLevels().size());
+        assertEquals(4, CheeseArmorPiece.CHESTPLATE.enchantmentLevels().size());
+        assertEquals(4, CheeseArmorPiece.LEGGINGS.enchantmentLevels().size());
+        assertEquals(6, CheeseArmorPiece.BOOTS.enchantmentLevels().size());
+
+        assertEquals(Optional.of(CheeseArmorPiece.HELMET), CheeseArmorPiece.byId("cheese helmet"));
+        assertEquals(Optional.of(CheeseArmorPiece.HELMET), CheeseArmorPiece.byId("helmet"));
+        assertEquals(Optional.of(CheeseArmorPiece.CHESTPLATE), CheeseArmorPiece.byId("chest_plate"));
+        assertEquals(Optional.of(CheeseArmorPiece.LEGGINGS), CheeseArmorPiece.byId("legs"));
+        assertEquals(Optional.of(CheeseArmorPiece.BOOTS), CheeseArmorPiece.byId("feet"));
+        assertTrue(CheeseArmorPiece.byId("shield").isEmpty());
+        assertTrue(CheeseArmorPiece.byId(null).isEmpty());
+        assertEquals(Key.key("foodpack", "cheese"), ArmorService.EQUIPMENT_ASSET);
+        assertEquals(1, ArmorService.RESISTANCE_AMPLIFIER);
+        assertEquals(0, ArmorService.FIRE_RESISTANCE_AMPLIFIER);
     }
 
     private static String plainLines(List<Component> components) {

@@ -14,7 +14,10 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** Handles {@code /customfoods give <player> <food> [amount]} and {@code list}. */
+/**
+ * Handles {@code /customfoods give <player> <food> [amount]},
+ * {@code /customfoods armor <player> [piece]}, and {@code list}.
+ */
 public final class FoodCommand implements TabExecutor {
 
     private static final String PERMISSION_COMMAND = "tastytreats.command";
@@ -22,9 +25,11 @@ public final class FoodCommand implements TabExecutor {
     private static final int MAX_GIVE_AMOUNT = 64;
 
     private final FoodService foodService;
+    private final ArmorService armorService;
 
-    public FoodCommand(FoodService foodService) {
+    public FoodCommand(FoodService foodService, ArmorService armorService) {
         this.foodService = foodService;
+        this.armorService = armorService;
     }
 
     @Override
@@ -36,7 +41,11 @@ public final class FoodCommand implements TabExecutor {
 
         String subcommand = args[0].toLowerCase(Locale.ROOT);
         if (subcommand.equals("list")) {
-            listFoods(sender, label);
+            listItems(sender, label);
+            return true;
+        }
+        if (subcommand.equals("armor")) {
+            giveArmor(sender, label, args);
             return true;
         }
         if (!subcommand.equals("give")) {
@@ -60,7 +69,7 @@ public final class FoodCommand implements TabExecutor {
 
         FoodType type = FoodType.byId(args[2]).orElse(null);
         if (type == null) {
-            sender.sendMessage(Component.text("Unknown food: " + args[2] + ". Use burger, orange_juice, or grilled_cheese.", NamedTextColor.RED));
+            sender.sendMessage(Component.text("Unknown food: " + args[2] + ". Use one of: " + foodIds() + ".", NamedTextColor.RED));
             return true;
         }
 
@@ -86,6 +95,55 @@ public final class FoodCommand implements TabExecutor {
         return true;
     }
 
+    private void giveArmor(CommandSender sender, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION_GIVE)) {
+            sender.sendMessage(Component.text("You do not have permission to give cheese armor.", NamedTextColor.RED));
+            return;
+        }
+        if (args.length < 2) {
+            sendUsage(sender, label);
+            return;
+        }
+
+        Player target = findOnlinePlayer(args[1]);
+        if (target == null) {
+            sender.sendMessage(Component.text("Player not found or not online: " + args[1], NamedTextColor.RED));
+            return;
+        }
+
+        if (args.length >= 3 && !args[2].equalsIgnoreCase("set") && !args[2].equalsIgnoreCase("all")) {
+            CheeseArmorPiece piece = CheeseArmorPiece.byId(args[2]).orElse(null);
+            if (piece == null) {
+                sender.sendMessage(Component.text(
+                    "Unknown cheese armor piece: " + args[2] + ". Use helmet, chestplate, leggings, or boots.",
+                    NamedTextColor.RED
+                ));
+                return;
+            }
+            giveArmorPiece(target, piece);
+            sender.sendMessage(Component.text("Gave " + piece.displayName() + " to " + target.getName() + ".", NamedTextColor.GREEN));
+            if (!sender.equals(target)) {
+                target.sendMessage(Component.text("You received " + piece.displayName() + ".", NamedTextColor.GREEN));
+            }
+            return;
+        }
+
+        for (CheeseArmorPiece piece : CheeseArmorPiece.values()) {
+            giveArmorPiece(target, piece);
+        }
+        sender.sendMessage(Component.text("Gave the full Cheese Armor set to " + target.getName() + ".", NamedTextColor.GREEN));
+        if (!sender.equals(target)) {
+            target.sendMessage(Component.text("You received the full Cheese Armor set.", NamedTextColor.GREEN));
+        }
+    }
+
+    private void giveArmorPiece(Player target, CheeseArmorPiece piece) {
+        Map<Integer, ItemStack> leftovers = target.getInventory().addItem(armorService.createItem(piece));
+        for (ItemStack leftover : leftovers.values()) {
+            target.getWorld().dropItemNaturally(target.getLocation(), leftover);
+        }
+    }
+
     private void give(Player target, FoodType type, int amount) {
         int remaining = amount;
         while (remaining > 0) {
@@ -99,7 +157,7 @@ public final class FoodCommand implements TabExecutor {
         }
     }
 
-    private void listFoods(CommandSender sender, String label) {
+    private void listItems(CommandSender sender, String label) {
         sender.sendMessage(Component.text("Tasty Treats (" + FoodService.formatDuration(FoodService.DURATION_MILLIS) + " effects)", NamedTextColor.GOLD));
         for (FoodType type : FoodType.values()) {
             sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)
@@ -107,14 +165,32 @@ public final class FoodCommand implements TabExecutor {
                 .append(Component.text(" [" + type.id() + "]: ", NamedTextColor.WHITE))
                 .append(Component.text(type.summary(), NamedTextColor.GRAY)));
         }
-        sender.sendMessage(Component.text("Use /" + label + " give <player> <food> [amount]", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Cheese Armor (wear all 4 pieces for the set bonus)", NamedTextColor.GOLD));
+        for (CheeseArmorPiece piece : CheeseArmorPiece.values()) {
+            sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)
+                .append(Component.text(piece.displayName(), NamedTextColor.YELLOW))
+                .append(Component.text(" [" + piece.id() + "]: ", NamedTextColor.WHITE))
+                .append(Component.text(piece.summary(), NamedTextColor.GRAY)));
+        }
+        sender.sendMessage(Component.text(" Full set bonus: Resistance II, Fire Resistance", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Use /" + label + " give <player> <food> [amount] or /" + label + " armor <player> [piece]", NamedTextColor.GRAY));
     }
 
     private void sendUsage(CommandSender sender, String label) {
         sender.sendMessage(Component.text("Usage: ", NamedTextColor.GOLD)
             .append(Component.text("/" + label + " list", NamedTextColor.WHITE))
-            .append(Component.text(" or ", NamedTextColor.GRAY))
-            .append(Component.text("/" + label + " give <player> <burger|orange_juice|grilled_cheese> [amount]", NamedTextColor.WHITE)));
+            .append(Component.text(", ", NamedTextColor.GRAY))
+            .append(Component.text("/" + label + " give <player> <food> [amount]", NamedTextColor.WHITE))
+            .append(Component.text(", or ", NamedTextColor.GRAY))
+            .append(Component.text("/" + label + " armor <player> [helmet|chestplate|leggings|boots]", NamedTextColor.WHITE)));
+    }
+
+    private String foodIds() {
+        List<String> ids = new ArrayList<>();
+        for (FoodType type : FoodType.values()) {
+            ids.add(type.id());
+        }
+        return String.join(", ", ids);
     }
 
     private Player findOnlinePlayer(String name) {
@@ -136,6 +212,7 @@ public final class FoodCommand implements TabExecutor {
         if (args.length == 1) {
             List<String> choices = new ArrayList<>();
             if (sender.hasPermission(PERMISSION_GIVE)) {
+                choices.add("armor");
                 choices.add("give");
             }
             if (sender.hasPermission(PERMISSION_COMMAND)) {
@@ -143,7 +220,8 @@ public final class FoodCommand implements TabExecutor {
             }
             return filter(choices, prefix);
         }
-        if (!args[0].equalsIgnoreCase("give") || !sender.hasPermission(PERMISSION_GIVE)) {
+        boolean givingArmor = args[0].equalsIgnoreCase("armor");
+        if ((!args[0].equalsIgnoreCase("give") && !givingArmor) || !sender.hasPermission(PERMISSION_GIVE)) {
             return List.of();
         }
         if (args.length == 2) {
@@ -154,9 +232,12 @@ public final class FoodCommand implements TabExecutor {
             return filter(names, prefix);
         }
         if (args.length == 3) {
+            if (givingArmor) {
+                return filter(List.of("helmet", "chestplate", "leggings", "boots", "set"), prefix);
+            }
             return filter(Arrays.stream(FoodType.values()).map(FoodType::id).toList(), prefix);
         }
-        if (args.length == 4) {
+        if (args.length == 4 && !givingArmor) {
             return filter(List.of("1", "8", "16", "32", "64"), prefix);
         }
         return List.of();
