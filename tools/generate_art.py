@@ -2810,6 +2810,166 @@ def make_sonion_crosshair_preview(hud: dict[str, Image.Image]) -> Image.Image:
     )
 
 
+def _mock_grad_bar(dst: Image.Image, cx: int, y: int, width: int, height: int, a: Color = UI_PURPLE, b: Color = UI_PINK) -> None:
+    """Mock-up of the 48-space &m -- header/footer divider (192 px in game)."""
+    x0 = cx - width // 2
+    for x in range(width):
+        col = ui_mix(a, b, x / max(1, width - 1))
+        for h in range(height):
+            dst.putpixel((x0 + x, y + h), col)
+
+
+def _mock_seg_line(dst: Image.Image, icons: Image.Image, cx: int, top: int, segments, font) -> None:
+    """Centered header/footer line. Segments: ('icon', idx), ('gap', px),
+    ('text', text, color, bold, grad)."""
+    def seg_w(seg) -> int:
+        if seg[0] == "icon":
+            return ICON_CELL_W + 3
+        if seg[0] == "gap":
+            return seg[1]
+        return int(round(font.getlength(seg[1]))) + (1 if seg[3] else 0)
+
+    total = sum(seg_w(s) for s in segments)
+    x = cx - total // 2
+    for seg in segments:
+        if seg[0] == "icon":
+            dst.alpha_composite(_mock_icon(icons, seg[1]), (x, top))
+            x += ICON_CELL_W + 3
+        elif seg[0] == "gap":
+            x += seg[1]
+        else:
+            _, text, color, bold, grad = seg
+            _mock_text(dst, x, top, text, font, color=color, grad=grad)
+            if bold:
+                # VT323 has no bold face, so draw the text again 1 px to the right.
+                _mock_text(dst, x + 1, top, text, font, color=color, grad=grad, shadow=False)
+            x += seg_w(seg)
+
+
+_HEAD_SKINS = ((255, 214, 179), (241, 194, 125), (198, 134, 66), (141, 85, 36), (224, 172, 105))
+_HEAD_HAIRS = ("#3B2A20", "#6B4A2F", "#E0B04A", "#B44CFF", "#FF6EC7", "#2B2B33", "#D9D9E0")
+
+
+def _mock_head(seed: int) -> Image.Image:
+    """Tiny pixel face used as a mock player head in the tab list preview."""
+    rnd = random.Random(seed * 7919 + 13)
+    skin = rnd.choice(_HEAD_SKINS)
+    hair = c(rnd.choice(_HEAD_HAIRS))
+    dark = tuple(max(0, v - 34) for v in skin) + (255,)
+    img = Image.new("RGBA", (8, 8))
+    px = img.load()
+    for y in range(8):
+        for x in range(8):
+            col = skin + (255,)
+            if y < 2 or (y == 2 and x in (0, 7)):
+                col = hair
+            px[x, y] = col
+    px[3, 6] = dark
+    px[4, 6] = dark
+    eye = dark if seed % 3 == 2 else (38, 30, 58, 255)
+    px[2, 4] = eye
+    px[5, 4] = eye
+    return img
+
+
+def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image) -> Image.Image:
+    W, H = 300, 207
+    scene = _mock_scene(W, H, horizon=150)
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    od.rounded_rectangle((10, 6, 289, 200), radius=6, fill=(12, 8, 26, 168), outline=c("#4A3272"), width=1)
+    scene = Image.alpha_composite(scene, overlay)
+    cx = W // 2
+    font = _mock_font(13)
+    dark = c("#5A4A7A")
+    orange = c("#FF9A62")
+    welcome_end = c("#FF9A3D")
+
+    # Header: divider, logo, welcome line, online/staff line, divider.
+    _mock_grad_bar(scene, cx, 13, 192, 2)
+    scene.alpha_composite(logo, (cx - 64, 19))
+    _mock_seg_line(scene, icons, cx, 51, [
+        ("text", "Welcome back, ", UI_WHITE, False, None),
+        ("text", "lolzbacon", None, True, (UI_GOLD, welcome_end)),
+        ("text", "!", UI_WHITE, False, None),
+    ], font)
+    _mock_seg_line(scene, icons, cx, 64, [
+        ("icon", 4), ("gap", 4),
+        ("text", "Players online: ", UI_LAV, False, None), ("text", "5", UI_CYAN, True, None),
+        ("gap", 14),
+        ("icon", 5), ("gap", 4),
+        ("text", "Staff online: ", UI_LAV, False, None), ("text", "5", orange, True, None),
+    ], font)
+    _mock_grad_bar(scene, cx, 77, 192, 2)
+
+    # Player list: 1 column of 6 players, like a small server tab list.
+    # lolzbacon is the viewer, so the row ping matches the footer (24ms).
+    players = (
+        (0, "owner", "lolzbacon", "24ms"),
+        (1, "admin", "KasaiSora", "27ms"),
+        (2, "mod", "EmberFox", "31ms"),
+        (3, "helper", "PixelPine", "42ms"),
+        (4, "vip", "MoonBun", "57ms"),
+        (5, "default", "SkyLark", "68ms"),
+    )
+    arrow = "»"
+    arrow_w = int(round(font.getlength(arrow)))
+    rows = []
+    for seed, group, name, ping in players:
+        gw = int(round(font.getlength(group)))
+        nw = int(round(font.getlength(name)))
+        pw = int(round(font.getlength(ping)))
+        left_w = 8 + 3 + ICON_CELL_W + 3 + gw + 3 + arrow_w + 3 + nw
+        rows.append((seed, group, name, ping, left_w, pw))
+    col_w = max(r[4] for r in rows) + 10 + max(r[5] for r in rows)
+    col_x = cx - col_w // 2
+    y = 85
+    for seed, group, name, ping, _left_w, pw in rows:
+        scene.alpha_composite(_mock_head(seed), (col_x, y))
+        x = col_x + 11
+        scene.alpha_composite(_mock_icon(icons, 10), (x, y))
+        x += ICON_CELL_W + 3
+        _mock_text(scene, x, y, group, font, color=UI_GOLD)
+        x += int(round(font.getlength(group))) + 3
+        _mock_text(scene, x, y, arrow, font, color=dark)
+        x += arrow_w + 3
+        _mock_text(scene, x, y, name, font, color=UI_WHITE)
+        px = col_x + col_w - pw
+        _mock_text(scene, px, y, ping, font, color=UI_CYAN)
+        _mock_text(scene, px + 1, y, ping, font, color=UI_CYAN, shadow=False)
+        y += 11
+
+    # Footer: divider, balance + ping, world + time, memory, divider.
+    _mock_grad_bar(scene, cx, 155, 192, 2)
+    _mock_seg_line(scene, icons, cx, 161, [
+        ("icon", 3), ("gap", 4),
+        ("text", "Balance: ", UI_LAV, False, None), ("text", "$12,345", UI_GREEN, True, None),
+        ("gap", 14),
+        ("icon", 7), ("gap", 4),
+        ("text", "Ping: ", UI_LAV, False, None), ("text", "24ms", UI_CYAN, True, None),
+    ], font)
+    _mock_seg_line(scene, icons, cx, 173, [
+        ("icon", 6), ("gap", 4),
+        ("text", "World: ", UI_LAV, False, None), ("text", "world", UI_LAV, True, None),
+        ("gap", 14),
+        ("icon", 9), ("gap", 4),
+        ("text", "14:32", UI_MUTED, False, None),
+    ], font)
+    _mock_seg_line(scene, icons, cx, 185, [
+        ("text", "Memory: ", UI_MUTED, False, None),
+        ("text", "412", UI_LAV, False, None),
+        ("text", "/", dark, False, None),
+        ("text", "1024 MB", UI_LAV, False, None),
+    ], font)
+    _mock_grad_bar(scene, cx, 196, 192, 2)
+    return _mock_finalize(
+        scene,
+        "SONION MC TAB LIST",
+        "Mock-up: TAB header, player names with ping values, footer.",
+        "tab/config.yml",
+    )
+
+
 def main() -> None:
     ITEM_DIR.mkdir(parents=True, exist_ok=True)
     DOCS.mkdir(parents=True, exist_ok=True)
@@ -2847,6 +3007,7 @@ def main() -> None:
     make_sonion_scoreboard_preview(logo, divider, icons).save(DOCS / "sonion_scoreboard_preview.png")
     make_sonion_hotbar_preview(sprites, hud).save(DOCS / "sonion_hotbar_preview.png")
     make_sonion_crosshair_preview(hud).save(DOCS / "sonion_crosshair_preview.png")
+    make_sonion_tablist_preview(logo, icons).save(DOCS / "sonion_tablist_preview.png")
     print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, HUD sprites and Sonion mock-ups.")
 
 

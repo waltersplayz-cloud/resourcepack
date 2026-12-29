@@ -31,6 +31,10 @@ This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same p
 
 *Mock-up of the TAB sidebar drawn with the pack's real glyphs. It is not a screenshot.*
 
+![Sonion MC tab list mock-up](docs/sonion_tablist_preview.png)
+
+*Mock-up of the tab list (player list): header with logo, welcome line and online counts; player names with star icon, group and ping value; footer with balance, ping, world, time and memory. It uses the pack's real logo and icons; the player heads are mock art. It is not a screenshot.*
+
 ![Sonion MC hotbar mock-up](docs/sonion_hotbar_preview.png)
 
 *Mock-up of the hotbar HUD drawn with the pack's real HUD sprites and the 9 Tasty Treats item sprites. It is not a screenshot.*
@@ -47,7 +51,7 @@ This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same p
 | Tab header | Divider, logo banner, `Welcome back, <player>!`, and one line with the online and staff counts and their icons. |
 | Tab footer | Divider, balance + ping line, world + time line, memory line, divider. |
 | Tab list names | Star icon + gold `%group%` + `»` + white `%player%` (uses `tablist-name-formatting.format`; see the TAB 6.3+ note below). |
-| Player list ping column | Gradient `PING` label; each player's value is bold cyan `%ping%ms` (1.20.3+ `fancy-value`). |
+| Player list ping column | Gradient `PING` label (shown on Bedrock only); each player's value is bold cyan `%ping%ms` (1.20.3+ `fancy-value`, the only part Java players see, so the tab list preview shows only the values). |
 | Belowname | `<coin> %ds_balance% • <trophy> %rankup_rank%` per player, followed by a static gold star title. |
 | Vanished marker | `<#9D8EC7>» Vanished`. |
 
@@ -132,7 +136,7 @@ The raw PNG colors are chosen for this blend. If you edit these three PNGs, test
 - **Live TAB 6.3.0 test on Paper 26.2 build 135 with a 26.2 bot connection:** TAB enabled (with the NMS implementation `paper_26_2`), converted config version 7 → 8, and sent the configured objects. The captured packets contained the sidebar objective title `{"font":"sonion:ui","text":"\uE000"}`, 14 sidebar lines, the right-aligned `14:32` time in a number format, the header with the logo glyph and online/staff icons, the footer with coin/ping/world/clock icons, the player list entry with the star glyph + group + player name from the `groups.yml` snippet, and the belowname objective with the star icon title and coin/trophy number format. On that test server the placeholder-dependent values (`%ds_balance%`, `%rankup_rank%`, `%objective_ds_money%`) stayed literal and TAB logged a placeholder warning for `%objective_ds_money%`, because PlaceholderAPI and the economy/rankup expansions are not installed there. Values your server already resolves were sent correctly (`%player%`, `%online%`, `%staffonline%`, `%ping%`, `%world%`, `%time%`, `%memory-used%`). TAB 6.3.0 printed two harmless conversion warnings for the newer belowname keys your v7 file does not have (`disable-condition`, `view-distance`), and one warning that `tablist-name-formatting.format` is unknown in version 8 (the key is still used by TAB versions on config-version 7; use the groups snippet on 6.3+).
 - Glyph metrics were taken from the vanilla 26.2 bitmap font code and textures: the logo uses `ascent: 13, height: 28`, the divider uses `ascent: 7, height: 7`, and the 13×9 icons use `ascent: 7, height: 9`. Line widths were measured with the vanilla 26.2 `ascii.png` advances: the logo is 129 px, the divider is 127 px, and with sample values every sidebar row is 127 px or less, so the sidebar stays 129 px wide.
 - HUD sprite sizes match the vanilla 26.2 sprites exactly (182×22 hotbar; 24×23 selection; 29×24 offhand; 182×5 XP bar; 18×18 hotbar attack indicator; 16×4 and 16×16 crosshair attack indicator). The hotbar slot cells (20 px wide, x = 1 + 20·slot, rows 1–20 inside the 182×22 bar), item windows (16×16 at the same offsets), selection item window (16×16 at the same offset) and offhand frame bounds were copied from the vanilla texture layout, so items, selection and offhand align as in vanilla. The three crosshair sprites use the same pixel masks as the vanilla 26.2 sprites (same sword silhouette and plus mark), so the client crops and swaps them the same way. Their colors were chosen against the client's real blend: in the 26.2 client bytecode `RenderPipelines.CROSSHAIR` uses `BlendFunction.INVERT` (`raw + scene − 2·raw·scene` per channel, transparent pixels discarded), and both the preview mock-up and the color table above were rendered with that formula on test backgrounds. The pack ZIP contains the new files and every JSON file in it is valid.
-- **Not checked in a graphical client.** The mock-ups above use the real logo, icon, divider, hotbar and item sprites, but their text is rendered with VT323 instead of Minecraft's font, and the logo-overlap spacing was calculated from the client code. The actual in-game look of the sidebar, header/footer, tab list icons, hotbar, selection glow, XP bar, hotbar attack indicator and crosshair attack indicator was not viewed in a normal game client. The crosshair preview uses the real sprites and the invert formula from the client code on flat test colors, not a real world scene. The bot connection used a Mineflayer client.
+- **Not checked in a graphical client.** The mock-ups above use the real logo, icon, divider, hotbar, crosshair and item sprites, but their text is rendered with VT323 instead of Minecraft's font, the logo-overlap spacing was calculated from the client code, and the player heads and panel in the tab list mock-up are mock art. The actual in-game look of the sidebar, header/footer, tab list names and icons, hotbar, selection glow, XP bar, hotbar attack indicator and crosshair attack indicator was not viewed in a normal game client. The crosshair preview uses the real sprites and the invert formula from the client code on flat test colors, not a real world scene. The bot connection used a Mineflayer client.
 
 ## What each food does
 
@@ -457,6 +461,7 @@ tools/fonts/                      Fonts used for the preview images (SIL OFL, li
 docs/preview.png                  Preview image used for this README
 docs/gui_preview.png              Generated mock-up of the /customfoods menu (not a game screenshot)
 docs/sonion_scoreboard_preview.png  Generated mock-up of the Sonion sidebar (not a game screenshot)
+docs/sonion_tablist_preview.png     Generated mock-up of the Sonion tab list header, names and footer (not a game screenshot)
 docs/sonion_hotbar_preview.png      Generated mock-up of the Sonion hotbar HUD (not a game screenshot)
 docs/sonion_crosshair_preview.png   Generated mock-up of the crosshair attack indicator (not a game screenshot)
 dist/TastyTreats-ResourcePack-26.2.zip   Ready-to-use resource pack
