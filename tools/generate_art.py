@@ -2102,6 +2102,15 @@ def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image]:
             {"type": "bitmap", "file": "sonion:font/icons.png", "ascent": 7, "height": ICON_CELL_H, "chars": icon_chars},
         ]
     }
+    for image, provider in zip((logo, divider, icons), font["providers"]):
+        # 26.2 rules: chars is a list of row strings, the PNG splits into one
+        # cell per glyph, and ascent must not exceed height.
+        rows = provider["chars"]
+        assert all(isinstance(row, str) for row in rows), "26.2 font chars must be strings"
+        cols = len(rows[0])
+        assert cols > 0 and all(len(row) == cols for row in rows), "font rows differ in length"
+        assert image.width % cols == 0 and image.height % len(rows) == 0, "font PNG does not split into cells"
+        assert 0 < provider["ascent"] <= provider["height"], "font ascent must fit in height"
     (SONION_FONT_DIR / "ui.json").write_text(json.dumps(font, indent=2) + "\n", encoding="utf-8")
     return logo, divider, icons
 
@@ -3255,12 +3264,15 @@ def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icon
     line_y = lambda i: r + i * 9
     scene.alpha_composite(logo, (cx, r - 15))
     font_num = _mock_font(13)
+    # 26.2 Hud.displayScoreboardSidebar draws all sidebar text with
+    # dropShadow=false, and right-aligns the score value so its last pixel is
+    # the panel's right pixel (cx + content_w + 1, two px right of the text box).
 
     def row(i: int, icon_idx: int, label: str, value: str, value_col: Color, label_col: Color | None = None, label_grad=None, bold=False):
         base_y = line_y(i)
         scene.alpha_composite(_mock_icon(icons, icon_idx), (cx + 4, base_y))
         if label:
-            _mock_text(scene, cx + 22, base_y, label, font_num, color=label_col, grad=label_grad)
+            _mock_text(scene, cx + 22, base_y, label, font_num, color=label_col, grad=label_grad, shadow=False)
             if bold:
                 # VT323 has no bold face, so draw the label again 1 px to the right.
                 mask = Image.new("L", (max(1, int(font_num.getlength(label)) + 2), 20), 0)
@@ -3276,10 +3288,10 @@ def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icon
                 scene.paste(fill, (cx + 23, base_y - 2), mask)
         if value:
             vw = int(round(font_num.getlength(value)))
-            _mock_text(scene, cx + content_w - vw, base_y, value, font_num, color=value_col)
+            _mock_text(scene, cx + content_w + 2 - vw, base_y, value, font_num, color=value_col, shadow=False)
 
     row(2, 8, "29/12/2026", "14:32", UI_GOLD, label_col=UI_LAV)
-    row(3, 0, "lolzbacon", "", UI_WHITE, label_col=UI_WHITE)
+    row(3, 0, "lolzbacon", "", c("#FFFFFF"), label_col=c("#FFFFFF"), bold=True)
     stat_grad = (UI_PURPLE, UI_PINK)
     row(5, 1, "RANK", "Bronze", UI_GOLD, label_grad=stat_grad, bold=True)
     row(6, 2, "GROUP", "owner", c("#FFB1E3"), label_grad=stat_grad, bold=True)
