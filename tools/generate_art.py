@@ -2,6 +2,7 @@
 """Generate the 32x32 pixel-art textures, pack icon and README preview."""
 from __future__ import annotations
 
+import json
 import math
 import random
 from pathlib import Path
@@ -980,6 +981,283 @@ def write_cheese_equipment_json() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Custom menu tiles (16x16) for the /customfoods chest menu
+# ---------------------------------------------------------------------------
+MENU_TILES = ["bg", "border_tl", "border_t", "border_tr", "border_l", "border_r", "border_bl", "border_b", "border_br", "accent"]
+
+
+def make_menu_tiles() -> dict[str, Image.Image]:
+    """Dark chocolate tiles with a gold cheese-rind frame for the custom chest menu."""
+    INK = c("#120A06")
+    OUTER = c("#4A2E1C")
+    BG_A = c("#271710")
+    BG_B = c("#2D1B13")
+    SHADE = c("#1B0F0A")
+    GOLD_D = c("#8F5A16")
+    GOLD = c("#E9A62B")
+    GOLD_L = c("#FFCB4F")
+    GOLD_HI = c("#FFF3B0")
+    STUD = c("#6E4212")
+
+    def base() -> Canvas:
+        cv = Canvas(16, 16)
+        for y in range(16):
+            for x in range(16):
+                cv.p(x, y, BG_A if ((x // 4) + (y // 4)) % 2 == 0 else BG_B)
+        cv.hline(0, 15, 0, INK)
+        cv.hline(0, 15, 15, INK)
+        cv.vline(0, 0, 15, INK)
+        cv.vline(15, 0, 15, INK)
+        cv.hline(1, 14, 1, OUTER)
+        cv.vline(1, 1, 14, OUTER)
+        cv.hline(1, 14, 14, SHADE)
+        cv.vline(14, 1, 14, SHADE)
+        for x, y in [(2, 2), (13, 2), (2, 13), (13, 13)]:
+            cv.p(x, y, STUD)
+        return cv
+
+    tiles: dict[str, Image.Image] = {}
+    tiles["bg"] = base().img
+
+    # Top border: a gold cheese-rind bar inlaid in the chocolate tile.
+    top = base()
+    for x in range(1, 15):
+        top.p(x, 1, GOLD_HI if x % 5 == 2 else GOLD_L)
+        top.p(x, 2, GOLD_D if x % 5 == 0 else GOLD)
+        top.p(x, 3, GOLD_D)
+    top.p(2, 2, GOLD_HI)
+    top.p(7, 2, GOLD_HI)
+    top.p(12, 2, GOLD_HI)
+    for x in (4, 9, 14):
+        top.p(x, 4, STUD)
+    tiles["border_t"] = top.img
+
+    # Top-left corner: the gold bar meets a round corner stud with a cheese gem.
+    tl = base()
+    for x in range(5, 15):
+        tl.p(x, 1, GOLD_HI if x % 5 == 2 else GOLD_L)
+        tl.p(x, 2, GOLD_D if x % 5 == 0 else GOLD)
+        tl.p(x, 3, GOLD_D)
+    for y in range(5, 15):
+        tl.p(1, y, GOLD_HI if y % 5 == 2 else GOLD_L)
+        tl.p(2, y, GOLD_D if y % 5 == 0 else GOLD)
+        tl.p(3, y, GOLD_D)
+    tl.rect(1, 1, 5, 5, GOLD_D)
+    tl.rect(2, 2, 4, 4, GOLD_L)
+    tl.rect(2, 2, 3, 3, GOLD_HI)
+    tl.p(4, 3, GOLD)
+    tl.p(3, 4, GOLD)
+    tl.p(4, 4, GOLD)
+    tl.p(6, 1, GOLD_L)
+    tl.p(1, 6, GOLD_L)
+    tiles["border_tl"] = tl.img
+    tiles["border_tr"] = tl.img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    tiles["border_bl"] = tl.img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    tiles["border_br"] = tl.img.transpose(Image.Transpose.ROTATE_180)
+    tiles["border_b"] = top.img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    left = top.img.transpose(Image.Transpose.TRANSPOSE)
+    tiles["border_l"] = left
+    tiles["border_r"] = left.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+
+    # Accent: a four-point cheese-gold sparkle on the dark tile.
+    acc = base()
+    for y in range(4, 7):
+        acc.p(7, y, GOLD_L)
+        acc.p(8, y, GOLD_L)
+    for y in range(9, 12):
+        acc.p(7, y, GOLD_L)
+        acc.p(8, y, GOLD_L)
+    for x in range(4, 7):
+        acc.p(x, 7, GOLD_L)
+        acc.p(x, 8, GOLD_L)
+    for x in range(9, 12):
+        acc.p(x, 7, GOLD_L)
+        acc.p(x, 8, GOLD_L)
+    acc.p(7, 3, GOLD)
+    acc.p(8, 3, GOLD)
+    acc.p(7, 12, GOLD)
+    acc.p(8, 12, GOLD)
+    acc.p(3, 7, GOLD)
+    acc.p(3, 8, GOLD)
+    acc.p(12, 7, GOLD)
+    acc.p(12, 8, GOLD)
+    acc.rect(7, 7, 8, 8, GOLD_HI)
+    for x, y in [(5, 5), (10, 5), (5, 10), (10, 10)]:
+        acc.p(x, y, GOLD_D)
+    for x, y in [(4, 4), (11, 4), (4, 11), (11, 11)]:
+        acc.p(x, y, STUD)
+    tiles["accent"] = acc.img
+    return tiles
+
+
+def write_menu_tiles(tiles: dict[str, Image.Image]) -> None:
+    """Saves the menu tile textures plus their item model definitions."""
+    items_dir = PACK / "assets" / "foodpack" / "items" / "menu"
+    models_dir = PACK / "assets" / "foodpack" / "models" / "item" / "menu"
+    tex_dir = ITEM_DIR / "menu"
+    items_dir.mkdir(parents=True, exist_ok=True)
+    models_dir.mkdir(parents=True, exist_ok=True)
+    tex_dir.mkdir(parents=True, exist_ok=True)
+    for name, img in tiles.items():
+        img.save(tex_dir / f"{name}.png")
+        model = f"foodpack:item/menu/{name}"
+        (items_dir / f"{name}.json").write_text(
+            json.dumps({"model": {"type": "minecraft:model", "model": model}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        (models_dir / f"{name}.json").write_text(
+            json.dumps({"parent": "minecraft:item/generated", "textures": {"layer0": model}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+
+def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Image]) -> Image.Image:
+    """Renders a mock-up of the 54-slot /customfoods chest menu for the README."""
+    scale = 4
+    slot = 16 * scale
+    cell = 18 * scale
+    cols, rows = 9, 6
+    pad = 30
+    header = 70
+    caption_h = 66
+    grid_w = cols * cell
+    width = grid_w + pad * 2 + 20
+    height = header + rows * cell + pad * 2 + caption_h
+
+    img = Image.new("RGBA", (width, height), c("#101F21"))
+    d = ImageDraw.Draw(img)
+    for y in range(height):
+        tt = y / height
+        d.line((0, y, width, y), fill=(int(13 + 10 * tt), int(26 + 18 * tt), int(28 + 16 * tt), 255))
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    for y in range(0, height, 30):
+        for x in range(0, width, 30):
+            if (x // 30 + y // 30) % 2 == 0:
+                od.rectangle((x, y, x + 29, y + 29), fill=(255, 255, 255, 7))
+    img = Image.alpha_composite(img, overlay)
+    d = ImageDraw.Draw(img)
+
+    # Chest window frame.
+    wx0, wy0 = pad - 12, 14
+    wx1, wy1 = width - pad + 12, 14 + header + rows * cell + 16
+    d.rounded_rectangle((wx0, wy0 + 5, wx1, wy1 + 5), radius=12, fill=(3, 10, 11, 120))
+    d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=12, fill=c("#C6C6C6"), outline=c("#0E0E0E"), width=4)
+    d.line((wx0 + 6, wy0 + 5, wx1 - 6, wy0 + 5), fill=c("#FFFFFF"), width=3)
+    d.line((wx0 + 5, wy0 + 6, wx0 + 5, wy1 - 6), fill=c("#FFFFFF"), width=3)
+    d.line((wx0 + 6, wy1 - 5, wx1 - 6, wy1 - 5), fill=c("#5A5A5A"), width=3)
+    d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
+
+    font_dir = Path(__file__).resolve().parent / "fonts"
+    try:
+        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 17)
+        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 30)
+    except OSError:
+        title_font = small_font = ImageFont.load_default()
+
+    # Gradient title.
+    title = "TASTY TREATS"
+    tb = d.textbbox((0, 0), title, font=title_font)
+    tw = tb[2] - tb[0]
+    family = "Menu"
+    mb = d.textbbox((0, 0), family, font=title_font)
+    mw = mb[2] - mb[0]
+    gap = 26
+    star = 22
+    total = star + 14 + tw + 14 + star + gap + mw
+    tx = (width - total) // 2
+    ty = wy0 + 26
+    gold_stops = [(0.0, (255, 230, 109)), (0.5, (255, 181, 46)), (1.0, (255, 138, 31))]
+
+    def grad_color(frac: float) -> Color:
+        for (a, ca), (b, cb) in zip(gold_stops, gold_stops[1:]):
+            if frac <= b:
+                k = (frac - a) / (b - a)
+                return (int(ca[0] + (cb[0] - ca[0]) * k), int(ca[1] + (cb[1] - ca[1]) * k), int(ca[2] + (cb[2] - ca[2]) * k), 255)
+        last = gold_stops[-1][1]
+        return (last[0], last[1], last[2], 255)
+
+    def draw_star(cx: int, cy: int, r: int, color: Color) -> None:
+        d.polygon([(cx, cy - r), (cx + r // 4, cy - r // 4), (cx + r, cy), (cx + r // 4, cy + r // 4),
+                   (cx, cy + r), (cx - r // 4, cy + r // 4), (cx - r, cy), (cx - r // 4, cy - r // 4)], fill=color)
+
+    draw_star(tx + star // 2, ty + 10, star // 2 + 2, c("#FFD45C"))
+    draw_star(tx + star + 14 + tw + 14 + star // 2, ty + 10, star // 2 + 2, c("#FFD45C"))
+    x_cursor = tx + star + 14
+    for i, ch in enumerate(title):
+        cw = d.textlength(ch, font=title_font)
+        d.text((x_cursor, ty), ch, font=title_font, fill=grad_color(i / max(1, len(title) - 1)))
+        x_cursor += cw
+    d.text((x_cursor + 14 + star + gap, ty), family, font=title_font, fill=c("#FFE9A8"))
+
+    x0 = pad + (grid_w - cols * cell) // 2 + cell // 18 * 0 - 0
+    x0 = (width - cols * cell) // 2
+    y0 = wy0 + header - 4
+
+    food_layout = {11: "burger", 12: "orange_juice", 13: "grilled_cheese", 14: "mozzarella_sticks", 15: "block_of_cheese"}
+    armor_layout = {28: "cheese_helmet", 30: "cheese_chestplate", 32: "cheese_leggings", 34: "cheese_boots"}
+
+    def tile_for(row: int, col: int) -> str:
+        if row == 0 and col == 0:
+            return "border_tl"
+        if row == 0 and col == 8:
+            return "border_tr"
+        if row == 5 and col == 0:
+            return "border_bl"
+        if row == 5 and col == 8:
+            return "border_br"
+        if row == 0:
+            return "border_t"
+        if row == 5:
+            return "border_b"
+        if col == 0:
+            return "border_l"
+        if col == 8:
+            return "border_r"
+        if row * 9 + col in (22, 40):
+            return "accent"
+        return "bg"
+
+    for row in range(rows):
+        for col in range(cols):
+            sx = x0 + col * cell
+            sy = y0 + row * cell
+            d.rectangle((sx, sy, sx + cell - 1, sy + cell - 1), fill=c("#8B8B8B"))
+            d.line((sx, sy, sx + cell - 1, sy), fill=c("#373737"), width=scale // 2)
+            d.line((sx, sy, sx, sy + cell - 1), fill=c("#373737"), width=scale // 2)
+            d.line((sx, sy + cell - 2, sx + cell - 1, sy + cell - 2), fill=c("#FFFFFF"), width=scale // 2)
+            d.line((sx + cell - 2, sy, sx + cell - 2, sy + cell - 1), fill=c("#FFFFFF"), width=scale // 2)
+            slot_index = row * 9 + col
+            tile_img = tiles[tile_for(row, col)].resize((slot, slot), Image.Resampling.NEAREST)
+            img.alpha_composite(tile_img, (sx + scale, sy + scale))
+            sprite_name = food_layout.get(slot_index) or armor_layout.get(slot_index)
+            if sprite_name:
+                sprite = sprites[sprite_name].resize((slot, slot), Image.Resampling.NEAREST)
+                img.alpha_composite(sprite, (sx + scale, sy + scale))
+
+    d = ImageDraw.Draw(img)
+    captions = [
+        "Mock-up of the /customfoods chest menu  -  every item shows its recipe on hover",
+        "Click a food: stack of 16   -   Shift-click a food: 1   -   Click armor: one piece",
+    ]
+    caption_font = small_font
+    caption_step = 26
+    vt323 = font_dir / "VT323-Regular.ttf"
+    if vt323.exists():
+        for size in (27, 25, 23, 21, 19, 17):
+            candidate = ImageFont.truetype(str(vt323), size)
+            widest = max(d.textbbox((0, 0), line, font=candidate)[2] - d.textbbox((0, 0), line, font=candidate)[0] for line in captions)
+            if widest <= width - 44:
+                caption_font = candidate
+                caption_step = size + 1
+                break
+    for i, caption in enumerate(captions):
+        cb = d.textbbox((0, 0), caption, font=caption_font)
+        d.text(((width - (cb[2] - cb[0])) // 2, wy1 + 12 + i * caption_step), caption, font=caption_font, fill=c("#8FB3AD"))
+    return img
+
+
+# ---------------------------------------------------------------------------
 # Pack icon and README preview
 # ---------------------------------------------------------------------------
 def make_icon(sprites: dict[str, Image.Image]) -> Image.Image:
@@ -1113,8 +1391,8 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
 
     d = ImageDraw.Draw(img)
     hints = [
-        "Foods:  /customfoods give <player> <food> [amount]   -   five foods, 3:00 effects",
-        "Armor:  /customfoods armor <player> [piece]   -   no piece gives the full set",
+        "Menu:  /customfoods  -  click for a stack, shift-click for one  -  every item shows its recipe",
+        "Craft:  all 5 foods + 4 armor pieces   -   /customfoods give and /customfoods armor still work",
     ]
     for i, hint in enumerate(hints):
         tb = d.textbbox((0, 0), hint, font=footer_font)
@@ -1145,11 +1423,15 @@ def main() -> None:
     humanoid.save(EQUIP_DIR / "humanoid" / "cheese.png")
     leggings.save(EQUIP_DIR / "humanoid_leggings" / "cheese.png")
     write_cheese_equipment_json()
+    tiles = make_menu_tiles()
+    write_menu_tiles(tiles)
     icon = make_icon(sprites)
     icon.save(PACK / "pack.png")
     preview = make_preview(sprites)
     preview.save(DOCS / "preview.png")
-    print("Wrote textures, worn armor layers, equipment asset, pack icon and preview.")
+    gui_preview = make_gui_preview(tiles, sprites)
+    gui_preview.save(DOCS / "gui_preview.png")
+    print("Wrote textures, worn armor layers, equipment asset, menu tiles, pack icon, preview and GUI mock-up.")
 
 
 if __name__ == "__main__":

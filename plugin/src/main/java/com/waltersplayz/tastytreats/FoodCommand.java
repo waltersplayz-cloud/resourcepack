@@ -15,7 +15,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Handles {@code /customfoods give <player> <food> [amount]},
+ * Handles {@code /customfoods} (opens the item menu), {@code /customfoods menu},
+ * {@code /customfoods give <player> <food> [amount]},
  * {@code /customfoods armor <player> [piece]}, and {@code list}.
  */
 public final class FoodCommand implements TabExecutor {
@@ -26,22 +27,28 @@ public final class FoodCommand implements TabExecutor {
 
     private final FoodService foodService;
     private final ArmorService armorService;
+    private final RecipeService recipeService;
 
-    public FoodCommand(FoodService foodService, ArmorService armorService) {
+    public FoodCommand(FoodService foodService, ArmorService armorService, RecipeService recipeService) {
         this.foodService = foodService;
         this.armorService = armorService;
+        this.recipeService = recipeService;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sendUsage(sender, label);
+            openMenu(sender, label);
             return true;
         }
 
         String subcommand = args[0].toLowerCase(Locale.ROOT);
         if (subcommand.equals("list")) {
             listItems(sender, label);
+            return true;
+        }
+        if (subcommand.equals("menu") || subcommand.equals("gui")) {
+            openMenu(sender, label);
             return true;
         }
         if (subcommand.equals("armor")) {
@@ -93,6 +100,17 @@ public final class FoodCommand implements TabExecutor {
             target.sendMessage(Component.text("You received " + amount + "x " + type.displayName() + ".", NamedTextColor.GREEN));
         }
         return true;
+    }
+
+    private void openMenu(CommandSender sender, String label) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text(
+                "The Tasty Treats menu can only be opened by a player. Use /" + label + " give <player> <food> [amount] from the console.",
+                NamedTextColor.RED
+            ));
+            return;
+        }
+        FoodMenu.open(player, foodService, armorService, recipeService);
     }
 
     private void giveArmor(CommandSender sender, String label, String[] args) {
@@ -173,11 +191,14 @@ public final class FoodCommand implements TabExecutor {
                 .append(Component.text(piece.summary(), NamedTextColor.GRAY)));
         }
         sender.sendMessage(Component.text(" Full set bonus: Resistance II, Fire Resistance", NamedTextColor.GRAY));
-        sender.sendMessage(Component.text("Use /" + label + " give <player> <food> [amount] or /" + label + " armor <player> [piece]", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Every food and armor piece has a crafting recipe. Hover an item in the menu to see it.", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Use /" + label + " to open the item menu, /" + label + " give <player> <food> [amount], or /" + label + " armor <player> [piece]", NamedTextColor.GRAY));
     }
 
     private void sendUsage(CommandSender sender, String label) {
         sender.sendMessage(Component.text("Usage: ", NamedTextColor.GOLD)
+            .append(Component.text("/" + label, NamedTextColor.WHITE))
+            .append(Component.text(" (open the item menu), ", NamedTextColor.GRAY))
             .append(Component.text("/" + label + " list", NamedTextColor.WHITE))
             .append(Component.text(", ", NamedTextColor.GRAY))
             .append(Component.text("/" + label + " give <player> <food> [amount]", NamedTextColor.WHITE))
@@ -211,12 +232,13 @@ public final class FoodCommand implements TabExecutor {
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
             List<String> choices = new ArrayList<>();
+            if (sender.hasPermission(PERMISSION_COMMAND)) {
+                choices.add("menu");
+                choices.add("list");
+            }
             if (sender.hasPermission(PERMISSION_GIVE)) {
                 choices.add("armor");
                 choices.add("give");
-            }
-            if (sender.hasPermission(PERMISSION_COMMAND)) {
-                choices.add("list");
             }
             return filter(choices, prefix);
         }

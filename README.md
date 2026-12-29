@@ -2,6 +2,8 @@
 
 Custom foods and the best armor set for a **Paper 26.2** server: **Burger**, **Orange Juice**, **Grilled Cheese**, **Mozzarella Sticks**, **Block of Cheese**, and **Cheese Armor** (helmet, chestplate, leggings, boots). Each food has its own 32×32 pixel-art model, a proper item name, tooltip lore, food values, and a 3-minute effect. Cheese Armor has four item sprites, a custom worn cheese texture, maximum armor stats, and a full-set bonus.
 
+Every food and every armor piece has a **crafting recipe**, and **`/customfoods` opens a custom chest menu** with all nine items, their recipes, and one-click giving.
+
 ![Tasty Treats preview](docs/preview.png)
 
 ## Download
@@ -10,13 +12,13 @@ Custom foods and the best armor set for a **Paper 26.2** server: **Burger**, **O
 
 | File | Direct download | SHA-1 |
 | --- | --- | --- |
-| Resource pack (ZIP) | **[Download TastyTreats-ResourcePack-26.2.zip](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-ResourcePack-26.2.zip)** | `3282044c129c767150739219d92dc8721be42c0f` |
-| Paper plugin (JAR) | **[Download TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)** | `6056e67629269f57a45c0a915623e5442dae7df9` |
+| Resource pack (ZIP) | **[Download TastyTreats-ResourcePack-26.2.zip](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-ResourcePack-26.2.zip)** | `9de9944e6077124099d97ad5c358165d4aa71d28` |
+| Paper plugin (JAR) | **[Download TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)** | `a084abee1f179fda379053c6c1f39e2533807f39` |
 
 These links open the file directly, so the browser downloads it. You can also open the [repository home page](https://github.com/waltersplayz-cloud/resourcepack) and use the files in [`dist/`](dist/).
 
 - Resource pack package format: **88** (Minecraft Java **26.2** only)
-- Plugin API version: **26.2** (Paper 26.2, Java 25), plugin version **1.1.0**
+- Plugin API version: **26.2** (Paper 26.2, Java 25), plugin version **1.2.0**
 
 ## What each food does
 
@@ -71,6 +73,49 @@ Cheese Armor is a four-piece set. Each piece uses a diamond armor base item, the
 - Each piece needs both its diamond armor base item and the `tastytreats:armor` custom data marker. A plain diamond piece with only `custom_model_data` looks like cheese armor but gives none of its stats and does not count for the set.
 - The item tooltip shows the stats in the normal way (`+5 Armor`, `+4 Armor Toughness`, `+0.25 Knockback Resistance`). The lore shows the full set bonus and `The best armor in the world.`
 
+## Crafting recipes
+
+Every custom item has a crafting recipe. The recipes work in the 2×2 inventory grid and in a crafting table, appear in the recipe book, and produce the genuine plugin items with their name, lore, model, food values, or armor stats.
+
+| Result | Recipe type | Ingredients | Yield |
+| --- | --- | --- | --- |
+| **Block of Cheese** | Shaped 2×2 (`HH` / `HS`) | 3 Honeycomb + 1 Sugar | 1 |
+| **Burger** | Shaped, vertical column (`B` / `M` / `B`) | 2 Bread + 1 Cooked Beef | 1 |
+| **Orange Juice** | Shapeless | 1 Glass Bottle + 3 Glow Berries + 1 Sugar | 1 |
+| **Grilled Cheese** | Shapeless | 1 Bread + 1 Block of Cheese | 2 |
+| **Mozzarella Sticks** | Shapeless | 1 Block of Cheese + 1 Bread + 1 Egg | 4 |
+| **Cheese Helmet** | Shapeless | 1 Diamond Helmet + 2 Block of Cheese | 1 |
+| **Cheese Chestplate** | Shapeless | 1 Diamond Chestplate + 3 Block of Cheese | 1 |
+| **Cheese Leggings** | Shapeless | 1 Diamond Leggings + 3 Block of Cheese | 1 |
+| **Cheese Boots** | Shapeless | 1 Diamond Boots + 2 Block of Cheese | 1 |
+
+- **Block of Cheese** is the base of the cheese recipes. Craft it first from honeycomb and sugar, or take it from the menu.
+- For **Block of Cheese**, the three honeycomb and the sugar fill a 2×2 square, with the sugar in the bottom-right corner of that square (`HH` on top, `HS` below).
+- For **Burger**, put the bread above and below the cooked beef in a vertical column.
+- Wherever a recipe lists **Block of Cheese**, it accepts only a genuine Block of Cheese made by the plugin. A plain cookie or a different custom food cannot stand in for it. All other ingredients are normal vanilla items.
+- Shaped recipes can sit anywhere in a crafting table grid.
+- The recipe ids are `tastytreats:<item id>`: `block_of_cheese`, `burger`, `orange_juice`, `grilled_cheese`, `mozzarella_sticks`, `cheese_helmet`, `cheese_chestplate`, `cheese_leggings`, `cheese_boots`.
+- The recipes are added when the plugin starts and removed when the plugin stops. On startup the plugin replaces any recipe that already uses one of its ids. If a recipe cannot be registered, the server log shows a warning.
+- The resource pack is not needed to craft. It is needed only for the custom item models (and the menu frame).
+
+## Menu GUI
+
+Run **`/customfoods`** in game to open the Tasty Treats menu. `/customfoods menu`, `/customfoods gui`, and `/food` open it too.
+
+![Tasty Treats menu mock-up](docs/gui_preview.png)
+
+*This image is a generated mock-up of the menu, drawn from the same 16×16 tile art as the resource pack. It is not a screenshot from a Minecraft client.*
+
+- The menu is a 54-slot chest with a gold title (`★ TASTY TREATS ★ | Menu`), a gold rind border, a dark cheese-board background, and two gold sparkle accents. The frame and background use custom tiles from the resource pack. Without the resource pack, those slots show paper.
+- The five foods sit in the second row, in this order: Burger, Orange Juice, Grilled Cheese, Mozzarella Sticks, Block of Cheese. The four Cheese Armor pieces sit in the row below: helmet, chestplate, leggings, boots.
+- Each item shows its normal name, lore, and stats, plus its crafting recipe (`Craft: ...`) and how to take it.
+- **Food:** click or right-click to take a stack of **16**. **Shift-click** to take **1**.
+- **Armor:** click to take **1** piece.
+- The menu is read-only. You cannot move items into or out of its slots, and your own inventory is locked while the menu is open.
+- Taking an item needs the `tastytreats.give` permission (OP by default). Without it, nothing is given and you see a red message.
+- You get an action-bar message and a pickup sound when you take an item. Leftovers drop at your feet if your inventory is full.
+- Opening the menu needs `tastytreats.command` (OP by default). The console cannot open the menu.
+
 ## Setup
 
 Install both parts: the plugin adds the custom food and armor items and their effects, and the resource pack adds the custom models and worn armor texture.
@@ -85,7 +130,7 @@ Requirements:
 
 1. Download **[TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)**.
 2. Put it in your server's `plugins/` folder.
-3. Restart the server. Check the console for: `TastyTreats enabled: 5 custom foods, Cheese Armor, 3-minute effects, Paper 26.2.`
+3. Restart the server. Check the console for: `TastyTreats enabled: 5 custom foods, Cheese Armor, crafting recipes, /customfoods menu, 3-minute effects, Paper 26.2.`
 
 ### 2. Install the resource pack
 
@@ -103,7 +148,7 @@ Add these two lines to `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/waltersplayz-cloud/resourcepack/main/dist/TastyTreats-ResourcePack-26.2.zip
-resource-pack-sha1=3282044c129c767150739219d92dc8721be42c0f
+resource-pack-sha1=9de9944e6077124099d97ad5c358165d4aa71d28
 ```
 
 Restart the server. Players get a resource pack prompt when they join. Add `require-resource-pack=true` only if you want to force the pack. If GitHub is slow or blocked for your players, upload the same ZIP to your own web host and change the URL.
@@ -111,6 +156,7 @@ Restart the server. Players get a resource pack prompt when they join. Add `requ
 ### 3. Give foods and armor in game
 
 ```text
+/customfoods
 /customfoods give <player> <food> [amount]
 /customfoods armor <player> [piece]
 ```
@@ -118,6 +164,7 @@ Restart the server. Players get a resource pack prompt when they join. Add `requ
 Examples:
 
 ```text
+/customfoods
 /customfoods give Steve burger 2
 /customfoods give Steve mozzarella_sticks 3
 /customfoods give Steve block_of_cheese 1
@@ -125,13 +172,15 @@ Examples:
 /customfoods armor Steve helmet
 ```
 
+- `/customfoods` (or `/customfoods menu` / `/customfoods gui`) opens the chest menu where you can take foods and armor with one click. See [Menu GUI](#menu-gui).
+- Or craft the items with the [crafting recipes](#crafting-recipes).
 - Foods: `burger`, `orange_juice`, `grilled_cheese`, `mozzarella_sticks`, `block_of_cheese`.
 - Food amount: `1` to `64`. Larger amounts are split into stacks of 16. Leftovers drop at the player's feet if their inventory is full.
 - Armor: leave out the piece (or use `set` / `all`) to give all four pieces. Use `helmet`, `chestplate`, `leggings`, or `boots` to give one piece. Full ids such as `cheese_helmet` also work.
 - Hold right-click for 1.2–2.2 seconds to eat or drink a food. Right-click armor or drag it onto an armor slot to wear it.
-- `/customfoods list` shows all five foods and every armor piece with its stats.
-- Command aliases: `/food` and `/cfood`.
-- From the server console, leave out the leading `/`.
+- `/customfoods list` shows all five foods and every armor piece with its stats, and mentions the crafting recipes.
+- Command aliases: `/food`, `/cfood`, and `/treats`.
+- From the server console, leave out the leading `/`. The console can use `list`, `give`, and `armor`, but cannot open the menu.
 
 ## How the custom data works
 
@@ -178,30 +227,46 @@ Examples:
 - The armor, toughness, and knockback resistance modifiers live on the items, so the game adds them while the piece is worn and removes them when it is taken off.
 - The plugin checks the four armor slots every 0.5 seconds. When the helmet, chestplate, leggings, and boots slots all hold the matching genuine piece, it applies Resistance II and Fire Resistance with a 20-second duration and renews them when about 10 seconds remain. The plugin remembers which bonus effects it added and removes only those when the set breaks, so it does not strip stronger or longer potion effects from other sources.
 
+### Crafting recipes
+
+- The plugin registers nine normal Bukkit recipes at startup with the keys `tastytreats:burger`, `tastytreats:orange_juice`, `tastytreats:block_of_cheese`, `tastytreats:grilled_cheese`, `tastytreats:mozzarella_sticks`, `tastytreats:cheese_helmet`, `tastytreats:cheese_chestplate`, `tastytreats:cheese_leggings`, and `tastytreats:cheese_boots`. It removes them when the plugin disables.
+- Each recipe result is built by the same food or armor service as `/customfoods give`, so a crafted item has the custom data marker, custom name, lore, model, and components. A crafted Grilled Cheese or Cheese Helmet works like a given one.
+- Normal ingredients use a material choice (for example any bread). **Block of Cheese** uses an exact item choice built from the plugin's Block of Cheese, so the ingredient must be a genuine Block of Cheese with its `tastytreats:food=block_of_cheese` marker and model data. A plain cookie does not match.
+- A recipe result is a normal base item stack (`cookie` for foods, `diamond_*` for armor) that already carries all of the custom data described above.
+
+### Menu GUI
+
+- The menu is a 54-slot chest inventory with a MiniMessage gradient title: bold `★ TASTY TREATS ★` in a gold gradient (`#FFE66D` → `#FFB52E` → `#FF8A1F`), a dark gray `|`, and `Menu` in cream (`#FFE9A8`).
+- The border, background, and accent slots hold `minecraft:paper` items with `minecraft:item_model=foodpack:menu/<tile>` and `tooltip_display.hideTooltip=true`. The pack adds ten tiles (`border_tl`, `border_t`, `border_tr`, `border_l`, `border_r`, `border_bl`, `border_b`, `border_br`, `bg`, `accent`) under `assets/foodpack/items/menu/`, `assets/foodpack/models/item/menu/`, and `assets/foodpack/textures/item/menu/`. Each tile texture is 16×16 pixels.
+- The food slots (11–15) and armor slots (28, 30, 32, 34) hold the real plugin items with extra lore lines: `Craft: <recipe>`, then `Click: ...` and `Shift-click: ...` hints.
+- All clicks and drags are cancelled while the menu is open, so the menu is read-only. A click on a food button gives 16 of that food and a shift-click gives 1. A click on an armor button gives that piece. Every other slot, and every click in the player's own inventory, does nothing.
+- Taking an item needs `tastytreats.give`. A player without it gets a red message and a villager "no" sound. Leftovers from a full inventory drop at the player's feet, and the action bar says how many dropped.
+
 **Why is a plugin included?** A resource pack can only change how items look. It cannot make an item give effects, add custom lore, set armor stats or enchantments, or check a full set. The plugin supplies the edible behavior, stats, effects, names, and lore. You need both for the full experience.
 
 ## Commands and permissions
 
 | Command | What it does |
-| --- | --- |
+| --- | --- | --- |
+| `/customfoods`, `/customfoods menu`, `/customfoods gui` | Opens the Tasty Treats chest menu (players only). |
 | `/customfoods give <player> <food> [amount]` | Gives custom food items to an online player. |
 | `/customfoods armor <player> [piece]` | Gives the full Cheese Armor set, or one piece (`helmet`, `chestplate`, `leggings`, `boots`). |
-| `/customfoods list` | Lists the five foods, the four armor pieces, their stats, and the set bonus. |
-| `/food ...`, `/cfood ...` | Aliases for `/customfoods`. |
+| `/customfoods list` | Lists the five foods, the four armor pieces, their stats, the set bonus, and the crafting recipes hint. |
+| `/food ...`, `/cfood ...`, `/treats ...` | Aliases for `/customfoods`. |
 
 | Permission | Default | Allows |
 | --- | --- | --- |
-| `tastytreats.command` | OP | Use `/customfoods` and `/customfoods list`. |
-| `tastytreats.give` | OP | Use `/customfoods give` and `/customfoods armor`. Includes `tastytreats.command`. |
+| `tastytreats.command` | OP | Use `/customfoods`, `/customfoods list`, and `/customfoods menu` / `/customfoods gui`, and open the Tasty Treats menu. |
+| `tastytreats.give` | OP | Use `/customfoods give` and `/customfoods armor`, and take items from the menu. Includes `tastytreats.command`. |
 
 ## Verification
 
 - Built and tested on **Paper 26.2 build 135** with **Java 25**.
-- The Maven build's **4 unit tests** pass: food and armor ids and aliases, lore values, 3-minute durations, armor totals (30 armor, 20 toughness, 1.0 knockback resistance), and enchantment lists.
-- A live-server test plugin ran **287 checks with 0 failures**: item components, names, lore, stack size, custom data round-trip after serialization, the strict custom data gate for foods and armor (custom model data alone is ignored), all food attribute values and replacement, 3-minute expiry, logout/restart restore, extra current health kept across logout, expired-login health clamping, death cleanup, external Regeneration preservation, offline timers, armor base items, armor attribute modifiers and slot groups, all enchantments, the unbreakable component, the `foodpack:cheese` worn asset, full-set detection (missing piece, vanilla piece, wrong piece, and visuals-only piece all rejected), the set bonus apply, keep, renew, expire, and removal cycle (including no re-application while plenty of time remains), external Resistance or Fire Resistance preservation, and logout cleanup.
-- A real **26.2 player connection** (automated bot) ran **86 end-to-end checks with 0 failures** on the same server: join, `/customfoods list` (five foods and Cheese Armor), `/customfoods give` for every food, custom names and lore reaching the client, eating all five foods, food attribute values and replacement, logout/login restore with 24/28 HP kept, Grilled Cheese Regeneration healing damage, milk clearing the active effect, `/customfoods armor` giving one piece, an alias piece, and the full set (and rejecting an unknown piece), equipping all four pieces, **armor 30 / toughness 20 / knockback resistance 1.0**, **Resistance II and Fire Resistance** while the set is worn, a **20-damage mob attack reduced to 0.86 damage**, and removing the boots dropping the stats to 25 / 16 / 0.75 and removing the bonus effects.
-- The resource pack was checked against the vanilla 26.2 client jar: item definition folder (`assets/minecraft/items/`), model folder, pack format 88, `minecraft:select` on `custom_model_data` for the cookie and the four diamond armor items, vanilla trim select preserved as the fallback, equipment asset (`assets/foodpack/equipment/cheese.json`), 32×32 RGBA item textures, 64×32 worn armor layers, and a 128×128 pack icon.
-- The resource pack was **not** opened in a graphical Minecraft client, so the rendered item sprites, the worn cheese armor on a player, and the resource-pack prompt were not viewed. The automated player was a Mineflayer bot, not a normal game client. If the models do not appear, make sure the pack is enabled in game and is above other packs that edit cookies or diamond armor.
+- The Maven build's **5 unit tests** pass: food and armor ids and aliases, lore values, 3-minute durations, armor totals (30 armor, 20 toughness, 1.0 knockback resistance), enchantment lists, and the recipe keys/hints, menu slot layout, and title for every food and armor piece.
+- A live-server test plugin ran **536 checks with 0 failures**: item components, names, lore, stack size, custom data round-trip after serialization, the strict custom data gate for foods and armor (custom model data alone is ignored), all food attribute values and replacement, 3-minute expiry, logout/restart restore, extra current health kept across logout, expired-login health clamping, death cleanup, external Regeneration preservation, offline timers, armor base items, armor attribute modifiers and slot groups, all enchantments, the unbreakable component, the `foodpack:cheese` worn asset, full-set detection (missing piece, vanilla piece, wrong piece, and visuals-only piece all rejected), the set bonus apply, keep, renew, expire, and removal cycle (including no re-application while plenty of time remains), external Resistance or Fire Resistance preservation, and logout cleanup. It also checks all nine recipes (keys, shape and ingredient lists, yields, exact Block of Cheese ingredient rejecting a plain cookie, a Burger, and Mozzarella Sticks while accepting a genuine block, results carrying the plugin marker, name, lore, model, food or armor components, and round-trip serialization), and the menu (54-slot chest, title text, tile models and hidden tooltips at every frame/background/accent slot, 45 tiles around 9 buttons, food and armor button slots, genuine button items, recipe and click lore).
+- A real **26.2 player connection** (automated bot) ran **172 end-to-end checks with 0 failures** on a live Paper 26.2 server. It opened the menu with `/customfoods`, `/customfoods menu`, `/customfoods gui`, and `/food`; checked the window type (`minecraft:generic_9x6`), 90 slots, the title `★ TASTY TREATS ★ | Menu` with its gold gradient, all 54 filled top slots with the right `foodpack:menu/<tile>` models and hidden tooltips, and every food and armor button's name, marker, model, recipe line, and click hints; clicked the border (nothing), shift-clicked Orange Juice (exactly 1), clicked each food (16 each), clicked each armor piece (1 genuine piece each), and closed the menu. It then crafted a Block of Cheese in the 2×2 grid (3 honeycomb + 1 sugar), crafted 2 Grilled Cheese from bread plus the crafted block (so the exact ingredient matched a crafted Block of Cheese), confirmed the crafted items keep their marker, model, food values, 16 stack size, and lore, ate a crafted Grilled Cheese and saw `Grilled Cheese active for 3:00!`, and confirmed that bread plus a plain cookie gives no result. It also re-checked `/customfoods list`, `/customfoods give`, `/customfoods armor`, and a clean server log. Bot checks from version 1.1.0 (the food and armor code is unchanged) covered eating all five foods, logout/login restore with 24/28 HP kept, Regeneration healing, milk clearing effects, equipping all four armor pieces, **armor 30 / toughness 20 / knockback resistance 1.0**, **Resistance II and Fire Resistance**, a **20-damage mob attack reduced to 0.86 damage**, and removing the boots dropping the stats to 25 / 16 / 0.75 and removing the bonus effects. Two small paths in the menu handler were not exercised by the automated tests: the red permission message when a player lacks `tastytreats.give`, and the dropped-leftovers message when the inventory is full. They are verified by code review only.
+- The resource pack was checked against the vanilla 26.2 client jar: item definition folder (`assets/minecraft/items/`), model folder, pack format 88, `minecraft:select` on `custom_model_data` for the cookie and the four diamond armor items, vanilla trim select preserved as the fallback, equipment asset (`assets/foodpack/equipment/cheese.json`), 32×32 RGBA item textures, 64×32 worn armor layers, and a 128×128 pack icon. The 10 menu tiles have item definitions (`assets/foodpack/items/menu/`), models, and 16×16 textures, and every JSON file in the ZIP is valid.
+- The resource pack and the menu were **not** opened in a graphical Minecraft client, so the rendered item sprites, the worn cheese armor, the resource-pack prompt, and the in-game menu look were not viewed in a real client. The menu art is shown only as the generated mock-up in [Menu GUI](#menu-gui). The automated player was a Mineflayer bot, not a normal game client. If the models do not appear, make sure the pack is enabled in game and is above other packs that edit cookies or diamond armor.
 
 ## Troubleshooting
 
@@ -212,15 +277,19 @@ Examples:
 - **Cheese Armor shows the cheese model but has no extra stats or set bonus:** Use `/customfoods armor ...`. A diamond armor item with only `custom_model_data` is still a normal diamond piece to the plugin. Its stats and set bonus need the `tastytreats:armor` custom data marker that the command adds.
 - **The full set bonus is missing:** Wear all four genuine pieces: Cheese Helmet, Cheese Chestplate, Cheese Leggings, and Cheese Boots. Wait 0.5 seconds. If another source is giving you a stronger Resistance or a longer Fire Resistance, the plugin keeps that effect instead of replacing it.
 - **Effect disappeared:** You died, drank milk, took off part of the armor set, or 3 minutes passed. Re-eat the food to start a new 3:00 timer. Re-equip the full armor set to get the set bonus back within 0.5 seconds.
+- **Menu frame shows plain paper:** Enable the resource pack. The border and background are drawn by the pack's `foodpack:menu/*` item models. The food and armor buttons work without the pack.
+- **Menu says you do not have permission:** Give the player `tastytreats.give` to take items from the menu. Opening the menu needs `tastytreats.command`.
+- **A recipe does not accept a cookie as cheese, or the recipe book is missing recipes:** Block of Cheese in the recipes must be a genuine plugin Block of Cheese. Craft it from 3 honeycomb and 1 sugar, or take it from the menu. The recipes are added when the plugin starts, so check the server log for the `TastyTreats enabled` line and for recipe warnings.
 
 ## Repository layout
 
 ```text
 resourcepack/                     Source resource pack (pack.mcmeta, pack.png, assets/)
 plugin/                           Maven project for the Paper 26.2 plugin
-tools/generate_art.py             Regenerates the 32×32 item sprites, worn armor layers, equipment asset, pack icon, and preview
-tools/fonts/                      Fonts used for docs/preview.png (SIL OFL, licenses included)
+tools/generate_art.py             Regenerates the 32×32 item sprites, 16×16 menu tiles, worn armor layers, equipment asset, pack icon, and preview images
+tools/fonts/                      Fonts used for the preview images (SIL OFL, licenses included)
 docs/preview.png                  Preview image used in this README
+docs/gui_preview.png              Generated mock-up of the /customfoods menu (not a game screenshot)
 dist/TastyTreats-ResourcePack-26.2.zip   Ready-to-use resource pack
 dist/TastyTreats-Plugin-26.2.jar         Ready-to-use plugin
 ```
@@ -233,9 +302,9 @@ Use Java 25 and Maven 3.9+:
 mvn -f plugin/pom.xml clean package
 ```
 
-The plugin JAR is written to `plugin/target/TastyTreats-1.1.0.jar`. The Maven build also runs the unit tests.
+The plugin JAR is written to `plugin/target/TastyTreats-1.2.0.jar`. The Maven build also runs the unit tests.
 
-To rebuild the item textures, worn armor layers, equipment asset, pack icon, and preview image:
+To rebuild the item textures, menu tiles, worn armor layers, equipment asset, pack icon, and preview images:
 
 ```bash
 python3 -m venv .venv

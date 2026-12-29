@@ -172,6 +172,45 @@ class FoodTypeTest {
         assertEquals(0, ArmorService.FIRE_RESISTANCE_AMPLIFIER);
     }
 
+    @Test
+    void recipeHintsAndMenuLayoutCoverEveryItem() {
+        assertEquals(9, RecipeService.hints().size());
+        for (FoodType type : FoodType.values()) {
+            assertNotNull(RecipeService.hints().get(type.id()), "missing recipe hint for " + type.id());
+        }
+        for (CheeseArmorPiece piece : CheeseArmorPiece.values()) {
+            assertNotNull(RecipeService.hints().get(piece.id()), "missing recipe hint for " + piece.id());
+        }
+        assertEquals("Bread + Cooked Beef + Bread", RecipeService.hints().get("burger"));
+        assertEquals("3x Glow Berries + Glass Bottle + Sugar", RecipeService.hints().get("orange_juice"));
+        assertEquals("Bread + Block of Cheese (makes 2)", RecipeService.hints().get("grilled_cheese"));
+        assertEquals("Block of Cheese + Bread + Egg (makes 4)", RecipeService.hints().get("mozzarella_sticks"));
+        assertEquals("3x Honeycomb + Sugar", RecipeService.hints().get("block_of_cheese"));
+        assertEquals("Diamond Helmet + 2x Block of Cheese", RecipeService.hints().get("cheese_helmet"));
+        assertEquals("Diamond Chestplate + 3x Block of Cheese", RecipeService.hints().get("cheese_chestplate"));
+        assertEquals("Diamond Leggings + 3x Block of Cheese", RecipeService.hints().get("cheese_leggings"));
+        assertEquals("Diamond Boots + 2x Block of Cheese", RecipeService.hints().get("cheese_boots"));
+
+        assertEquals(org.bukkit.NamespacedKey.fromString("tastytreats:burger"), RecipeService.keyFor("burger"));
+        assertEquals(org.bukkit.NamespacedKey.fromString("tastytreats:cheese_boots"), RecipeService.keyFor("cheese_boots"));
+
+        assertEquals(54, FoodMenu.SIZE);
+        assertEquals(5, FoodMenu.FOOD_SLOTS.size());
+        int slot = 11;
+        for (FoodType type : FoodType.values()) {
+            assertEquals(type, FoodMenu.FOOD_SLOTS.get(slot++));
+        }
+        assertEquals(CheeseArmorPiece.HELMET, FoodMenu.ARMOR_SLOTS.get(28));
+        assertEquals(CheeseArmorPiece.CHESTPLATE, FoodMenu.ARMOR_SLOTS.get(30));
+        assertEquals(CheeseArmorPiece.LEGGINGS, FoodMenu.ARMOR_SLOTS.get(32));
+        assertEquals(CheeseArmorPiece.BOOTS, FoodMenu.ARMOR_SLOTS.get(34));
+        assertEquals(4, FoodMenu.ARMOR_SLOTS.size());
+        assertEquals(22, FoodMenu.ACCENT_A);
+        assertEquals(40, FoodMenu.ACCENT_B);
+        assertTrue(plainLines(List.of(FoodMenu.title())).contains("TASTY TREATS"));
+        assertTrue(plainLines(List.of(FoodMenu.title())).contains("Menu"));
+    }
+
     private static String plainLines(List<Component> components) {
         StringBuilder builder = new StringBuilder();
         for (Component component : components) {
