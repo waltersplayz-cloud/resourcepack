@@ -18,7 +18,7 @@ public final class FoodListener implements Listener {
         this.foodService = foodService;
     }
 
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerItemConsume(PlayerItemConsumeEvent event) {
         if (event.getItem().getType() == Material.MILK_BUCKET) {
             // Milk clears potion effects, so it also ends an active food effect.

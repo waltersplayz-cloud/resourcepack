@@ -19,7 +19,7 @@ public final class TastyTreatsPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        FoodCommand executor = new FoodCommand(this, foodService);
+        FoodCommand executor = new FoodCommand(foodService);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
 
@@ -28,7 +28,7 @@ public final class TastyTreatsPlugin extends JavaPlugin {
         for (Player player : getServer().getOnlinePlayers()) {
             foodService.restore(player);
         }
-        getServer().getScheduler().runTaskTimer(this, foodService::tick, 20L, 20L);
+        getServer().getScheduler().runTaskTimer(this, foodService::tick, 10L, 10L);
         getLogger().info("TastyTreats enabled: 3 custom foods, 3-minute effects, Paper 26.2.");
     }
 
@@ -40,9 +40,5 @@ public final class TastyTreatsPlugin extends JavaPlugin {
         for (Player player : getServer().getOnlinePlayers()) {
             foodService.suspend(player);
         }
-    }
-
-    public FoodService getFoodService() {
-        return foodService;
     }
 }

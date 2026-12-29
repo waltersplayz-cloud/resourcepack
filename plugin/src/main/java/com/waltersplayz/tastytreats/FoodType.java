@@ -1,6 +1,7 @@
 package com.waltersplayz.tastytreats;
 
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,7 +19,8 @@ import net.kyori.adventure.text.format.TextDecoration;
  * <p>Speed values are multipliers applied to the player's movement speed
  * attribute. For example {@code -0.25} means 25% slower and {@code 0.35}
  * means 35% faster. Scale bonuses and health bonuses are added to the
- * matching player attributes.</p>
+ * matching player attributes. The lore and chat summary are generated from
+ * these values so the numbers cannot drift apart.</p>
  */
 public enum FoodType {
     BURGER(
@@ -27,12 +29,6 @@ public enum FoodType {
         TextColor.color(0xFFB347),
         "A stacked burger that makes you huge.",
         "When eaten:",
-        List.of(
-            new EffectLine("+35% Size", NamedTextColor.GREEN),
-            new EffectLine("-25% Movement Speed", NamedTextColor.RED),
-            new EffectLine("+8 Max Health (4 hearts)", NamedTextColor.GREEN)
-        ),
-        "+35% size, -25% speed, +8 max health",
         10, 12.0F,
         1.8F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.35, -0.25, 8.0, false,
@@ -44,11 +40,6 @@ public enum FoodType {
         TextColor.color(0xFF9F43),
         "Bright, zesty, freshly squeezed.",
         "When drunk:",
-        List.of(
-            new EffectLine("-30% Size", NamedTextColor.GREEN),
-            new EffectLine("+35% Movement Speed", NamedTextColor.GREEN)
-        ),
-        "-30% size, +35% speed",
         4, 3.0F,
         1.6F, ItemUseAnimation.DRINK, "item.honey_bottle.drink", false,
         -0.30, 0.35, 0.0, false,
@@ -60,11 +51,6 @@ public enum FoodType {
         TextColor.color(0xFFD66B),
         "Golden toast with gooey melted cheese.",
         "When eaten:",
-        List.of(
-            new EffectLine("-35% Movement Speed", NamedTextColor.RED),
-            new EffectLine("Regeneration I", NamedTextColor.GREEN)
-        ),
-        "-35% speed, Regeneration I",
         8, 10.0F,
         2.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.0, -0.35, 0.0, true,
@@ -76,8 +62,6 @@ public enum FoodType {
     private final TextColor color;
     private final String flavor;
     private final String whenLabel;
-    private final List<EffectLine> effectLines;
-    private final String summary;
     private final int nutrition;
     private final float saturation;
     private final float consumeSeconds;
@@ -96,8 +80,6 @@ public enum FoodType {
         TextColor color,
         String flavor,
         String whenLabel,
-        List<EffectLine> effectLines,
-        String summary,
         int nutrition,
         float saturation,
         float consumeSeconds,
@@ -115,8 +97,6 @@ public enum FoodType {
         this.color = color;
         this.flavor = flavor;
         this.whenLabel = whenLabel;
-        this.effectLines = List.copyOf(effectLines);
-        this.summary = summary;
         this.nutrition = nutrition;
         this.saturation = saturation;
         this.consumeSeconds = consumeSeconds;
@@ -141,10 +121,6 @@ public enum FoodType {
 
     public TextColor color() {
         return color;
-    }
-
-    public String summary() {
-        return summary;
     }
 
     public int nutrition() {
@@ -191,13 +167,31 @@ public enum FoodType {
         return Component.text(displayName, color).decoration(TextDecoration.ITALIC, false);
     }
 
+    /** A short, lower-case summary used in chat messages and command output. */
+    public String summary() {
+        List<String> parts = new ArrayList<>();
+        if (scaleBonus != 0.0) {
+            parts.add(percent(scaleBonus) + " size");
+        }
+        if (speedMultiplier != 0.0) {
+            parts.add(percent(speedMultiplier) + " speed");
+        }
+        if (healthBonus != 0.0) {
+            parts.add("+" + number(healthBonus) + " max health");
+        }
+        if (regenerates) {
+            parts.add("Regeneration I");
+        }
+        return String.join(", ", parts);
+    }
+
     /** The full tooltip text shown on items made by the plugin. */
     public List<Component> loreLines() {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.text(flavor, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true));
         lines.add(Component.empty());
         lines.add(Component.text(whenLabel, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
-        for (EffectLine line : effectLines) {
+        for (LoreLine line : effectLines()) {
             lines.add(Component.text(line.text(), line.color()).decoration(TextDecoration.ITALIC, false));
         }
         lines.add(Component.text("Duration: " + FoodService.formatDuration(FoodService.DURATION_MILLIS), NamedTextColor.GOLD)
@@ -221,6 +215,39 @@ public enum FoodType {
         return Optional.empty();
     }
 
-    public record EffectLine(String text, TextColor color) {
+    private List<LoreLine> effectLines() {
+        List<LoreLine> lines = new ArrayList<>();
+        if (scaleBonus != 0.0) {
+            lines.add(new LoreLine(percent(scaleBonus) + " Size", NamedTextColor.GREEN));
+        }
+        if (speedMultiplier != 0.0) {
+            NamedTextColor lineColor = speedMultiplier < 0.0 ? NamedTextColor.RED : NamedTextColor.GREEN;
+            lines.add(new LoreLine(percent(speedMultiplier) + " Movement Speed", lineColor));
+        }
+        if (healthBonus != 0.0) {
+            lines.add(new LoreLine(
+                "+" + number(healthBonus) + " Max Health (" + number(healthBonus / 2.0) + " hearts)",
+                NamedTextColor.GREEN
+            ));
+        }
+        if (regenerates) {
+            lines.add(new LoreLine("Regeneration I", NamedTextColor.GREEN));
+        }
+        return lines;
+    }
+
+    private static String percent(double fraction) {
+        long value = Math.round(fraction * 100.0);
+        return (value >= 0 ? "+" : "") + value + "%";
+    }
+
+    private static String number(double value) {
+        if (value == Math.rint(value)) {
+            return Long.toString((long) value);
+        }
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    private record LoreLine(String text, TextColor color) {
     }
 }

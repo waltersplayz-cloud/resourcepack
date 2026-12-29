@@ -21,11 +21,9 @@ public final class FoodCommand implements TabExecutor {
     private static final String PERMISSION_GIVE = "tastytreats.give";
     private static final int MAX_GIVE_AMOUNT = 64;
 
-    private final TastyTreatsPlugin plugin;
     private final FoodService foodService;
 
-    public FoodCommand(TastyTreatsPlugin plugin, FoodService foodService) {
-        this.plugin = plugin;
+    public FoodCommand(FoodService foodService) {
         this.foodService = foodService;
     }
 
@@ -89,7 +87,6 @@ public final class FoodCommand implements TabExecutor {
     }
 
     private void give(Player target, FoodType type, int amount) {
-        plugin.getLogger().fine(() -> "Giving " + amount + "x " + type.id() + " to " + target.getName());
         int remaining = amount;
         while (remaining > 0) {
             int stackSize = Math.min(remaining, FoodService.MAX_STACK_SIZE);

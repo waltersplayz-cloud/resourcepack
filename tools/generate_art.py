@@ -570,13 +570,13 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
         title_font = sub_font = card_title = badge_font = card_font = small_font = ImageFont.load_default()
 
     d.text((46, 34), "TASTY TREATS", font=title_font, fill=c("#FFF4D6"))
-    d.text((48, 84), "Minecraft Java 26.2  /  Paper & Bukkit  /  Resource Pack + Plugin", font=sub_font, fill=c("#A9CCC5"))
+    d.text((48, 84), "Minecraft Java 26.2  /  Paper 26.2 + Java 25  /  Resource Pack + Plugin", font=sub_font, fill=c("#A9CCC5"))
     # Right-side tag.
     d.rounded_rectangle((906, 40, 1154, 78), radius=8, fill=c("#1A3334"), outline=c("#3A6763"), width=2)
     d.text((928, 52), "3 FOODS  /  3 MINUTES", font=badge_font, fill=c("#FFD66B"))
 
     cards = [
-        ("burger", "Burger", "#FFB347", ["+35% size", "-25% movement speed", "+4 max hearts (8 HP)"], "Big, tough, and slow for 3:00"),
+        ("burger", "Burger", "#FFB347", ["+35% size", "-25% movement speed", "+8 max health (4 hearts)"], "Big, tough, and slow for 3:00"),
         ("orange_juice", "Orange Juice", "#FF9F43", ["-30% size", "+35% movement speed", "Drinkable bottle"], "Small, quick, and zesty for 3:00"),
         ("grilled_cheese", "Grilled Cheese", "#FFD66B", ["-35% movement speed", "Regeneration I"], "Slow and healing for 3:00"),
     ]
