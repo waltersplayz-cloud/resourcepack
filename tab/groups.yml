@@ -10,6 +10,7 @@
 #   2. Back up your current plugins/TAB/groups.yml.
 #   3. Copy this file to plugins/TAB/groups.yml.
 #   4. Start the server or run /tab reload, then look for [TAB] Enabled in the console.
+#   5. The rank prefixes come from LuckPerms. Check one with /lp user <name> info.
 #
 # If your old groups.yml has your own group sections (for example owner:, admin:,
 # vip:, default:) with tabprefix, customtabname or tabsuffix, those keys override
@@ -18,12 +19,16 @@
 # Keep your tagprefix / tagsuffix values there if you use them for nametags.
 #
 # The <font:sonion:ui> star glyph U+E01A needs the Tasty Treats resource pack.
-# %group% is the player's TAB group (LuckPerms / Vault primary group) and
-# %player% is the player name. TAB keeps the tab list disabled (vanilla list)
-# if this file or config.yml has a syntax error, so check the console.
+# %luckperms-prefix% is the player's LuckPerms prefix (for example [Owner]), so
+# the player list shows each rank's prefix instead of its group name. Set a
+# prefix for every rank in LuckPerms; ranks without a prefix show only the star
+# and the arrow. %player% is the player name. The sidebar is not changed: its
+# GROUP row still uses %group% from config.yml. TAB keeps the tab list disabled
+# (vanilla list) if this file or config.yml has a syntax error, so check the
+# console.
 
 _DEFAULT_:
-  tabprefix: "<font:sonion:ui>\uE01A</font> <#FFD75E>%group%</#FFD75E> <#5A4A7A>»</#5A4A7A> "
+  tabprefix: "<font:sonion:ui>\uE01A</font> %luckperms-prefix% <#5A4A7A>»</#5A4A7A> "
   customtabname: "%player%"
   tabsuffix: ""
   tagprefix: "%luckperms-prefix%"

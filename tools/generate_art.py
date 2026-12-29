@@ -1586,6 +1586,12 @@ def _corner_in(x: int, y: int, x0: int, y0: int, x1: int, y1: int, cut: int) -> 
 # --- Sonion logo + divider -------------------------------------------------
 LOGO_W, LOGO_H = 128, 28
 DIVIDER_W, DIVIDER_H = 128, 7
+# Decorated sidebar panel drawn behind the text by the title glyph U+E01C
+# (26.2 geometry, 15 sidebar lines): 133 px wide (text width 129 + 4 px panel
+# padding) and 145 px tall (14 rows of content + one empty padding line).
+SIDEBAR_BG_W, SIDEBAR_BG_H = 133, 145
+SIDEBAR_BG_ASCENT = 8
+SIDEBAR_SPACE_LEFT, SIDEBAR_SPACE_BACK, SIDEBAR_VALUE_PAD = -2.0, -132.0, 4.0
 LOGO_LETTERS = {
     "S": ["01110", "10001", "10000", "01110", "00001", "10001", "01110"],
     "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
@@ -2079,15 +2085,134 @@ def make_sonion_icons() -> Image.Image:
     return sheet
 
 
-def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image]:
+def make_sonion_sidebar_bg() -> Image.Image:
+    """133x145 decorated panel drawn behind the sidebar text by title glyph U+E01C.
+
+    26.2 Hud.displayScoreboardSidebar geometry with 15 sidebar lines: the panel
+    spans content x -2..130 and rows titleY-1 .. titleY+143. Line i text top is
+    row 10 + 9*i in this image (line 13, the footer, at row 127; line 14 is the
+    empty padding line). Right-aligned values would end on the panel's right
+    column, so the trailing spacer U+E004 moves them 4 px left, clear of the
+    frame. The logo (title row 0..22) covers the top of the panel.
+    """
+    cv = Canvas(SIDEBAR_BG_W, SIDEBAR_BG_H)
+    px = cv.img.load()
+    last_x, last_y = SIDEBAR_BG_W - 1, SIDEBAR_BG_H - 1
+
+    def blend(x: int, y: int, rgb: Color, t: float) -> None:
+        if t <= 0 or not (0 <= x <= last_x and 0 <= y <= last_y):
+            return
+        r, g, b, a = px[x, y]
+        if a == 0:
+            return
+        t = min(1.0, t)
+        out_a = 255.0 * t + a * (1.0 - t)
+        px[x, y] = (
+            round((rgb[0] * 255.0 * t + r * a * (1.0 - t)) / out_a),
+            round((rgb[1] * 255.0 * t + g * a * (1.0 - t)) / out_a),
+            round((rgb[2] * 255.0 * t + b * a * (1.0 - t)) / out_a),
+            round(out_a),
+        )
+
+    # Frame: 1 px ink outline, 1 px purple-to-pink rim, translucent dark fill.
+    for y in range(SIDEBAR_BG_H):
+        for x in range(SIDEBAR_BG_W):
+            if not _corner_in(x, y, 0, 0, last_x, last_y, 3):
+                continue
+            if not _corner_in(x, y, 1, 1, last_x - 1, last_y - 1, 2):
+                px[x, y] = UI_INK
+                continue
+            hue = ui_mix(UI_PURPLE, UI_PINK, x / last_x)
+            if not _corner_in(x, y, 2, 2, last_x - 2, last_y - 2, 1):
+                col = hue
+                if y <= 2:
+                    col = ui_mix(col, UI_WHITE, 0.40)
+                elif y >= last_y - 2:
+                    col = ui_mix(col, UI_INK, 0.66)
+                px[x, y] = col
+                continue
+            t = (y - 2) / (last_y - 4)
+            px[x, y] = ui_mix(ui_rgba("#1D1139", 196), ui_rgba("#0C0719", 214), t)
+
+    # Soft glow behind the upper body and behind the footer, plus two faint
+    # diagonal sheen streaks.
+    for y in range(2, last_y - 1):
+        for x in range(2, last_x - 1):
+            if not _corner_in(x, y, 2, 2, last_x - 2, last_y - 2, 1):
+                continue
+            d1 = ((x - 66) ** 2 + (y - 54) ** 2) ** 0.5
+            if d1 < 58:
+                blend(x, y, UI_PURPLE, 0.13 * (1 - d1 / 58) ** 1.5)
+            d2 = ((x - 66) ** 2 + (y - 130) ** 2) ** 0.5
+            if d2 < 40:
+                blend(x, y, UI_PINK, 0.10 * (1 - d2 / 40) ** 1.5)
+            d = x - y
+            if -22 <= d < -16:
+                blend(x, y, UI_WHITE, 0.045 - 0.008 * abs(d + 19))
+            elif -8 <= d < -5:
+                blend(x, y, UI_WHITE, 0.03)
+
+    # Header rule under the logo (logo art ends at row 22).
+    for x in range(10, last_x - 9):
+        fade = min(1.0, (x - 10) / 8.0, (last_x - 10 - x) / 8.0)
+        if fade <= 0:
+            continue
+        hue = ui_mix(UI_PURPLE, UI_PINK, x / last_x)
+        blend(x, 25, ui_mix(hue, UI_WHITE, 0.35), 0.80 * fade)
+        blend(x, 26, UI_INK, 0.30 * fade)
+
+    # Sparkle ornament in the empty line between the player row and RANK.
+    star = (
+        "...g...",
+        "..gWg..",
+        ".gWWWg.",
+        "gWWWWWg",
+        ".gWWWg.",
+        "..gWg..",
+        "...g...",
+    )
+    for ry, row in enumerate(star):
+        for rx, ch in enumerate(row):
+            if ch == "g":
+                blend(63 + rx, 47 + ry, UI_GOLD, 0.90)
+            elif ch == "W":
+                blend(63 + rx, 47 + ry, UI_WHITE, 0.95)
+    blend(57, 49, UI_CYAN, 0.85)
+    blend(57, 50, UI_CYAN, 0.40)
+    blend(75, 51, UI_PINK, 0.85)
+    blend(75, 50, UI_PINK, 0.40)
+
+    # Small ornament in the bottom padding line, under the footer.
+    blend(66, 139, UI_GOLD, 0.80)
+    blend(66, 140, UI_WHITE, 0.90)
+    blend(66, 141, UI_GOLD, 0.80)
+    blend(65, 140, UI_GOLD, 0.80)
+    blend(67, 140, UI_GOLD, 0.80)
+    blend(58, 140, UI_PINK, 0.80)
+    blend(56, 140, UI_PINK, 0.40)
+    blend(74, 140, UI_CYAN, 0.80)
+    blend(76, 140, UI_CYAN, 0.40)
+
+    # Gold studs on the bottom corners (the top corners sit under the logo).
+    for sx in (4, last_x - 5):
+        blend(sx, last_y - 4, ui_mix(UI_GOLD, UI_WHITE, 0.5), 0.95)
+        blend(sx + 1, last_y - 4, UI_GOLD, 0.95)
+        blend(sx, last_y - 3, UI_GOLD, 0.95)
+        blend(sx + 1, last_y - 3, UI_GOLD_D, 0.95)
+    return cv.img
+
+
+def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image, Image.Image]:
     logo = make_sonion_logo()
     divider = make_sonion_divider()
     icons = make_sonion_icons()
+    sidebar_bg = make_sonion_sidebar_bg()
     SONION_FONT_TEX.mkdir(parents=True, exist_ok=True)
     SONION_FONT_DIR.mkdir(parents=True, exist_ok=True)
     logo.save(SONION_FONT_TEX / "logo.png")
     divider.save(SONION_FONT_TEX / "divider.png")
     icons.save(SONION_FONT_TEX / "icons.png")
+    sidebar_bg.save(SONION_FONT_TEX / "sidebar_bg.png")
     # Minecraft 26.2 bitmap fonts take "chars" as a list of row strings, one
     # code point per glyph cell (a list of lists fails to parse with
     # "Not a string ... Expected to find data in codepoint grid").
@@ -2095,14 +2220,24 @@ def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image]:
         "".join(chr(0xE010 + i) for i in range(6)),
         "".join(chr(0xE010 + i) for i in range(6, 12)),
     ]
+    bg_provider = {"type": "bitmap", "file": "sonion:font/sidebar_bg.png", "ascent": SIDEBAR_BG_ASCENT, "height": SIDEBAR_BG_H, "chars": ["\ue01c"]}
+    # Float space advances (26.2 reads "advances" with Codec.FLOAT, negative
+    # values included): U+E002 (-2 px) starts the title 2 px left so the 133 px
+    # panel glyph (advance 134) covers the panel box; U+E003 (-132 px) steps
+    # back so the 129 px logo follows at the panel's text x and the title width
+    # stays 129. U+E004 (+4 px) is the trailing spacer on right-aligned values
+    # that moves them 4 px left, clear of the frame.
+    space_provider = {"type": "space", "advances": {"\ue002": SIDEBAR_SPACE_LEFT, "\ue003": SIDEBAR_SPACE_BACK, "\ue004": SIDEBAR_VALUE_PAD}}
     font = {
         "providers": [
             {"type": "bitmap", "file": "sonion:font/logo.png", "ascent": 13, "height": LOGO_H, "chars": ["\ue000"]},
             {"type": "bitmap", "file": "sonion:font/divider.png", "ascent": 7, "height": DIVIDER_H, "chars": ["\ue001"]},
             {"type": "bitmap", "file": "sonion:font/icons.png", "ascent": 7, "height": ICON_CELL_H, "chars": icon_chars},
+            bg_provider,
+            space_provider,
         ]
     }
-    for image, provider in zip((logo, divider, icons), font["providers"]):
+    for image, provider in zip((logo, divider, icons, sidebar_bg), font["providers"][:4]):
         # 26.2 rules: chars is a list of row strings, the PNG splits into one
         # cell per glyph, and ascent must not exceed height.
         rows = provider["chars"]
@@ -2111,8 +2246,10 @@ def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image]:
         assert cols > 0 and all(len(row) == cols for row in rows), "font rows differ in length"
         assert image.width % cols == 0 and image.height % len(rows) == 0, "font PNG does not split into cells"
         assert 0 < provider["ascent"] <= provider["height"], "font ascent must fit in height"
+    assert sidebar_bg.size == (SIDEBAR_BG_W, SIDEBAR_BG_H), "sidebar panel glyph has the wrong size"
+    assert abs((SIDEBAR_SPACE_LEFT + SIDEBAR_BG_W + 1 + SIDEBAR_SPACE_BACK + 129) - 129) < 1e-6, "decorated title must stay 129 px wide"
     (SONION_FONT_DIR / "ui.json").write_text(json.dumps(font, indent=2) + "\n", encoding="utf-8")
-    return logo, divider, icons
+    return logo, divider, icons, sidebar_bg
 
 
 # --- Hotbar HUD textures ----------------------------------------------------
@@ -3242,15 +3379,16 @@ def _mock_finalize(scene: Image.Image, title: str, subtitle: str, badge: str) ->
     return out
 
 
-def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icons: Image.Image) -> Image.Image:
+def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icons: Image.Image, sidebar_bg: Image.Image) -> Image.Image:
     W, H = 300, 196
     scene = _mock_scene(W, H, horizon=120)
     content_w = 129
     # Vanilla 26.2 sidebar geometry: panel = text width + 4 px (2 px padding per
     # side); title strip 9 rows at alpha 0.4 above the body at alpha 0.3; sidebar
     # lines 9 px apart; title text 9 px above line 0, logo glyph 6 px above the
-    # title text line (5 px above the strip) and 22 px below it.
-    n_lines = 14
+    # title text line (5 px above the strip) and 22 px below it. The title glyph
+    # U+E01C paints the decorated panel (133x145) over those fills for 15 lines.
+    n_lines = 15
     panel_w = content_w + 4
     panel_x = W - panel_w - 8
     cx = panel_x + 2
@@ -3262,11 +3400,15 @@ def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icon
     od.rectangle((panel_x, r - 1, panel_x + panel_w - 1, r + n_lines * 9 - 1), fill=(0, 0, 0, 77))
     scene = Image.alpha_composite(scene, overlay)
     line_y = lambda i: r + i * 9
+    scene.alpha_composite(sidebar_bg, (panel_x, strip_top))
     scene.alpha_composite(logo, (cx, r - 15))
     font_num = _mock_font(13)
     # 26.2 Hud.displayScoreboardSidebar draws all sidebar text with
     # dropShadow=false, and right-aligns the score value so its last pixel is
     # the panel's right pixel (cx + content_w + 1, two px right of the text box).
+    # Each value in tab/config.yml ends with the 4 px spacer glyph U+E004, which
+    # moves the value 4 px left, clear of the decorated frame.
+    value_pad = round(SIDEBAR_VALUE_PAD)
 
     def row(i: int, icon_idx: int, label: str, value: str, value_col: Color, label_col: Color | None = None, label_grad=None, bold=False):
         base_y = line_y(i)
@@ -3288,7 +3430,7 @@ def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icon
                 scene.paste(fill, (cx + 23, base_y - 2), mask)
         if value:
             vw = int(round(font_num.getlength(value)))
-            _mock_text(scene, cx + content_w + 2 - vw, base_y, value, font_num, color=value_col, shadow=False)
+            _mock_text(scene, cx + content_w + 2 - vw - value_pad, base_y, value, font_num, color=value_col, shadow=False)
 
     row(2, 8, "29/12/2026", "14:32", UI_GOLD, label_col=UI_LAV)
     row(3, 0, "lolzbacon", "", c("#FFFFFF"), label_col=c("#FFFFFF"), bold=True)
@@ -3305,7 +3447,7 @@ def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icon
     return _mock_finalize(
         scene,
         "SONION MC SIDEBAR",
-        "Mock-up: TAB sidebar with the sonion:ui font (logo, icons, divider).",
+        "Mock-up: TAB sidebar with the Sonion font and the decorated background panel.",
         "tab/config.yml",
     )
 
@@ -3555,38 +3697,40 @@ def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image) -> Image.
     _mock_grad_bar(scene, cx, 77, 192, 2)
 
     # Player list: 1 column of 6 players, like a small server tab list.
-    # lolzbacon is the viewer, so the row ping matches the footer (24ms).
+    # The bracketed strings are sample LuckPerms rank prefixes (%luckperms-prefix%);
+    # the real prefix text and colors come from LuckPerms. lolzbacon is the
+    # viewer, so the row ping matches the footer (24ms).
     players = (
-        (0, "owner", "lolzbacon", "24ms"),
-        (1, "admin", "KasaiSora", "27ms"),
-        (2, "mod", "EmberFox", "31ms"),
-        (3, "helper", "PixelPine", "42ms"),
-        (4, "vip", "MoonBun", "57ms"),
-        (5, "default", "SkyLark", "68ms"),
+        (0, "[Owner]", UI_GOLD, "lolzbacon", "24ms"),
+        (1, "[Admin]", UI_PINK, "KasaiSora", "27ms"),
+        (2, "[Mod]", UI_CYAN, "EmberFox", "31ms"),
+        (3, "[Helper]", UI_GREEN, "PixelPine", "42ms"),
+        (4, "[VIP]", UI_LAV, "MoonBun", "57ms"),
+        (5, "[Member]", UI_MUTED, "SkyLark", "68ms"),
     )
     arrow = "»"
     arrow_w = int(round(font.getlength(arrow)))
     rows = []
-    for seed, group, name, ping in players:
-        gw = int(round(font.getlength(group)))
+    for seed, prefix, prefix_col, name, ping in players:
+        pw = int(round(font.getlength(prefix)))
         nw = int(round(font.getlength(name)))
-        pw = int(round(font.getlength(ping)))
-        left_w = 8 + 3 + ICON_CELL_W + 3 + gw + 3 + arrow_w + 3 + nw
-        rows.append((seed, group, name, ping, left_w, pw))
-    col_w = max(r[4] for r in rows) + 10 + max(r[5] for r in rows)
+        ping_w = int(round(font.getlength(ping)))
+        left_w = 8 + 3 + ICON_CELL_W + 3 + pw + 3 + arrow_w + 3 + nw
+        rows.append((seed, prefix, prefix_col, name, ping, left_w, ping_w))
+    col_w = max(r[5] for r in rows) + 10 + max(r[6] for r in rows)
     col_x = cx - col_w // 2
     y = 85
-    for seed, group, name, ping, _left_w, pw in rows:
+    for seed, prefix, prefix_col, name, ping, _left_w, ping_w in rows:
         scene.alpha_composite(_mock_head(seed), (col_x, y))
         x = col_x + 11
         scene.alpha_composite(_mock_icon(icons, 10), (x, y))
         x += ICON_CELL_W + 3
-        _mock_text(scene, x, y, group, font, color=UI_GOLD)
-        x += int(round(font.getlength(group))) + 3
+        _mock_text(scene, x, y, prefix, font, color=prefix_col)
+        x += int(round(font.getlength(prefix))) + 3
         _mock_text(scene, x, y, arrow, font, color=dark)
         x += arrow_w + 3
         _mock_text(scene, x, y, name, font, color=UI_WHITE)
-        px = col_x + col_w - pw
+        px = col_x + col_w - ping_w
         _mock_text(scene, px, y, ping, font, color=UI_CYAN)
         _mock_text(scene, px + 1, y, ping, font, color=UI_CYAN, shadow=False)
         y += 11
@@ -3617,8 +3761,8 @@ def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image) -> Image.
     return _mock_finalize(
         scene,
         "SONION MC TAB LIST",
-        "Mock-up: TAB header, player names with ping values, footer.",
-        "tab/config.yml",
+        "Mock-up: TAB header, player names with rank prefixes and ping values, footer.",
+        "config.yml + groups.yml",
     )
 
 
@@ -3773,10 +3917,10 @@ def main() -> None:
     preview.save(DOCS / "preview.png")
     gui_preview = make_gui_preview(tiles, sprites)
     gui_preview.save(DOCS / "gui_preview.png")
-    logo, divider, icons = write_sonion_font_assets()
+    logo, divider, icons, sidebar_bg = write_sonion_font_assets()
     hud = make_sonion_hud_textures()
     inv = make_sonion_inventory_textures()
-    make_sonion_scoreboard_preview(logo, divider, icons).save(DOCS / "sonion_scoreboard_preview.png")
+    make_sonion_scoreboard_preview(logo, divider, icons, sidebar_bg).save(DOCS / "sonion_scoreboard_preview.png")
     make_sonion_hotbar_preview(sprites, hud).save(DOCS / "sonion_hotbar_preview.png")
     make_sonion_crosshair_preview(hud).save(DOCS / "sonion_crosshair_preview.png")
     make_sonion_tablist_preview(logo, icons).save(DOCS / "sonion_tablist_preview.png")

@@ -27,6 +27,23 @@
         "\ue010\ue011\ue012\ue013\ue014\ue015",
         "\ue016\ue017\ue018\ue019\ue01a\ue01b"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "sonion:font/sidebar_bg.png",
+      "ascent": 8,
+      "height": 145,
+      "chars": [
+        "\ue01c"
+      ]
+    },
+    {
+      "type": "space",
+      "advances": {
+        "\ue002": -2.0,
+        "\ue003": -132.0,
+        "\ue004": 4.0
+      }
     }
   ]
 }

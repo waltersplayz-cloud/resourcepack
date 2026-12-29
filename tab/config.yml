@@ -1,7 +1,7 @@
 # Sonion MC TAB config - neon purple/pink design.
 # Drop this file in plugins/TAB/config.yml (TAB reload/restart after).
 # ALSO copy tab/groups.yml to plugins/TAB/groups.yml: the tab list names (star +
-# group + player) come from groups.yml, not from this file.
+# LuckPerms rank prefix + player) come from groups.yml, not from this file.
 # The <font:sonion:ui> glyphs (logo, icons, divider) need the Tasty Treats resource pack.
 # Same keys and config-version as your original config, plus one removal: the ignored
 # tablist-name-formatting.format key was dropped (tab list names come from groups.yml).
@@ -100,24 +100,30 @@ scoreboard:
   delay-on-join-milliseconds: 0
   scoreboards:
     scoreboard-1.20.3+:
-      # E000 = Sonion logo banner (128x28). The two empty lines below it are covered by the logo.
-      title: "<font:sonion:ui>\uE000</font>"
+      # E002/E003 = -2/-132 px float spaces, E01C = 133x145 decorated panel,
+      # E000 = Sonion logo banner (128x28). The title stays 129 px wide: the
+      # panel glyph is drawn 2 px left and paints the panel box behind the text,
+      # then the logo is drawn on top. The two empty lines below the logo are
+      # covered by it.
+      title: "<font:sonion:ui>\uE002\uE01C\uE003\uE000</font>"
       display-condition: "%player-version-id%>=765;%bedrock%=false"
       lines:
         - ""
         - ""
-        - " <font:sonion:ui>\uE018</font> <#C9B8FF>%date%||<#FFD75E>%time%"
+        - " <font:sonion:ui>\uE018</font> <#C9B8FF>%date%||<#FFD75E>%time%</#FFD75E><font:sonion:ui>\uE004</font>"
         - " <font:sonion:ui>\uE010</font> <#FFFFFF><bold>%player%</bold></#FFFFFF>"
         - ""
-        - " <font:sonion:ui>\uE011</font> <gradient:#B44CFF:#FF6EC7><bold>RANK</bold></gradient>||<#FFD75E>%rankup_rank%</#FFD75E>"
-        - " <font:sonion:ui>\uE012</font> <gradient:#B44CFF:#FF6EC7><bold>GROUP</bold></gradient>||<#FFB1E3>%group%</#FFB1E3>"
-        - " <font:sonion:ui>\uE013</font> <gradient:#B44CFF:#FF6EC7><bold>BALANCE</bold></gradient>||<#7CFFB2>%ds_balance%</#7CFFB2>"
-        - " <font:sonion:ui>\uE014</font> <gradient:#B44CFF:#FF6EC7><bold>ONLINE</bold></gradient>||<#6FE7FF>%online%</#6FE7FF>"
-        - " <font:sonion:ui>\uE015</font> <gradient:#B44CFF:#FF6EC7><bold>STAFF</bold></gradient>||<#FF9A62>%staffonline%</#FF9A62>"
-        - " <font:sonion:ui>\uE016</font> <gradient:#B44CFF:#FF6EC7><bold>WORLD</bold></gradient>||<#5BD68A>%world%</#5BD68A>"
-        - " <font:sonion:ui>\uE017</font> <gradient:#B44CFF:#FF6EC7><bold>PING</bold></gradient>||<#7FA8FF>%ping%ms</#7FA8FF>"
+        - " <font:sonion:ui>\uE011</font> <gradient:#B44CFF:#FF6EC7><bold>RANK</bold></gradient>||<#FFD75E>%rankup_rank%</#FFD75E><font:sonion:ui>\uE004</font>"
+        - " <font:sonion:ui>\uE012</font> <gradient:#B44CFF:#FF6EC7><bold>GROUP</bold></gradient>||<#FFB1E3>%group%</#FFB1E3><font:sonion:ui>\uE004</font>"
+        - " <font:sonion:ui>\uE013</font> <gradient:#B44CFF:#FF6EC7><bold>BALANCE</bold></gradient>||<#7CFFB2>%ds_balance%</#7CFFB2><font:sonion:ui>\uE004</font>"
+        - " <font:sonion:ui>\uE014</font> <gradient:#B44CFF:#FF6EC7><bold>ONLINE</bold></gradient>||<#6FE7FF>%online%</#6FE7FF><font:sonion:ui>\uE004</font>"
+        - " <font:sonion:ui>\uE015</font> <gradient:#B44CFF:#FF6EC7><bold>STAFF</bold></gradient>||<#FF9A62>%staffonline%</#FF9A62><font:sonion:ui>\uE004</font>"
+        - " <font:sonion:ui>\uE016</font> <gradient:#B44CFF:#FF6EC7><bold>WORLD</bold></gradient>||<#5BD68A>%world%</#5BD68A><font:sonion:ui>\uE004</font>"
+        - " <font:sonion:ui>\uE017</font> <gradient:#B44CFF:#FF6EC7><bold>PING</bold></gradient>||<#7FA8FF>%ping%ms</#7FA8FF><font:sonion:ui>\uE004</font>"
         - "<font:sonion:ui>\uE001</font>"
         - " <font:sonion:ui>\uE01B</font> <#FF8AD8>Thanks for playing!</#FF8AD8>"
+        # Empty line 14 pads the panel under the footer: the panel art is 15 lines tall.
+        - ""
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Layout
 layout:
