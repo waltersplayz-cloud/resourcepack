@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -2202,6 +2203,34 @@ def make_sonion_sidebar_bg() -> Image.Image:
     return cv.img
 
 
+def check_sonion_sidebar_config() -> None:
+    """Assert that tab/config.yml matches the decorated sidebar panel geometry."""
+    text = (ROOT / "tab" / "config.yml").read_text(encoding="utf-8")
+    section = text.split("    scoreboard-1.20.3+:", 1)[1]
+    title_m = re.search(r'^ +title: "(.*)"$', section, re.M)
+    assert title_m, "sidebar title is missing from tab/config.yml"
+    assert title_m.group(1) == "<font:sonion:ui>\\uE002\\uE01C\\uE003\\uE000</font>", "sidebar title must stay E002 E01C E003 E000 in sonion:ui"
+    body = section.split("      lines:\n", 1)[1]
+    lines: list[str] = []
+    for raw in body.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not stripped.startswith("- "):
+            break
+        lines.append(stripped[2:].strip().strip('"'))
+    assert len(lines) == 15, f"sidebar must have 15 lines (14 content + 1 padding), found {len(lines)}"
+    assert lines[0] == "" and lines[1] == "", "two empty lines under the logo are required"
+    assert lines[14] == "", "last sidebar line must be empty (panel bottom padding)"
+    assert "\\uE001" in lines[12] and "||" not in lines[12], "line 13 must stay the divider glyph alone"
+    spacer = "<font:sonion:ui>\\uE004</font>"
+    value_lines = [ln for ln in lines if "||" in ln]
+    assert len(value_lines) == 8, f"expected 8 right-aligned value lines, found {len(value_lines)}"
+    for ln in value_lines:
+        assert ln.endswith(spacer), "each right-aligned value must end with the U+E004 spacer"
+    assert round(SIDEBAR_VALUE_PAD) == 4, "value spacer advance must match the U+E004 space provider"
+
+
 def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image, Image.Image]:
     logo = make_sonion_logo()
     divider = make_sonion_divider()
@@ -2248,6 +2277,7 @@ def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image, I
         assert 0 < provider["ascent"] <= provider["height"], "font ascent must fit in height"
     assert sidebar_bg.size == (SIDEBAR_BG_W, SIDEBAR_BG_H), "sidebar panel glyph has the wrong size"
     assert abs((SIDEBAR_SPACE_LEFT + SIDEBAR_BG_W + 1 + SIDEBAR_SPACE_BACK + 129) - 129) < 1e-6, "decorated title must stay 129 px wide"
+    check_sonion_sidebar_config()
     (SONION_FONT_DIR / "ui.json").write_text(json.dumps(font, indent=2) + "\n", encoding="utf-8")
     return logo, divider, icons, sidebar_bg
 

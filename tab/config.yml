@@ -2,7 +2,7 @@
 # Drop this file in plugins/TAB/config.yml (TAB reload/restart after).
 # ALSO copy tab/groups.yml to plugins/TAB/groups.yml: the tab list names (star +
 # LuckPerms rank prefix + player) come from groups.yml, not from this file.
-# The <font:sonion:ui> glyphs (logo, icons, divider) need the Tasty Treats resource pack.
+# The <font:sonion:ui> glyphs (logo, icons, divider, sidebar panel and spaces) need the Tasty Treats resource pack.
 # Same keys and config-version as your original config, plus one removal: the ignored
 # tablist-name-formatting.format key was dropped (tab list names come from groups.yml).
 
