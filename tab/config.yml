@@ -1,5 +1,7 @@
 # Sonion MC TAB config - neon purple/pink design.
 # Drop this file in plugins/TAB/config.yml (TAB reload/restart after).
+# ALSO copy tab/groups.yml to plugins/TAB/groups.yml: the tab list names (star +
+# group + player) come from groups.yml, not from this file.
 # The <font:sonion:ui> glyphs (logo, icons, divider) need the Tasty Treats resource pack.
 # Same keys and config-version as your original config; only visual values changed.
 
@@ -34,11 +36,12 @@ header-footer:
         - ""
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Tablist-name-formatting
-# Note: TAB 6.3+ moved this format to groups.yml (tabprefix + customtabname). See tab/groups-snippet.yml.
+# Tab list names are set in plugins/TAB/groups.yml (tabprefix, customtabname,
+# tabsuffix). Copy tab/groups.yml from this repository to plugins/TAB/groups.yml.
+# There is no name format key in this section on TAB 6.2 or 6.3.
 tablist-name-formatting:
   enabled: true
   disable-condition: "%world%=disabledworld"
-  format: "<font:sonion:ui>\uE01A</font> <#FFD75E>%group%</#FFD75E> <#5A4A7A>» <#F4EEFF>%player%</#F4EEFF>"
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Nametags
 scoreboard-teams:

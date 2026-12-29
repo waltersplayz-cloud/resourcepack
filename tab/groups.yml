@@ -1,0 +1,30 @@
+# Sonion MC tab list names for TAB - drop-in for plugins/TAB/groups.yml.
+#
+# TAB does not create a "groups-snippet.yml" file in plugins/TAB/. The tab list
+# name style comes ONLY from plugins/TAB/groups.yml (tabprefix + customtabname +
+# tabsuffix). The tablist-name-formatting section in config.yml has no name
+# format key in TAB 6.2 or 6.3; an old "format:" key there is ignored.
+#
+# How to install:
+#   1. Stop the server, or be ready to run /tab reload.
+#   2. Back up your current plugins/TAB/groups.yml.
+#   3. Copy this file to plugins/TAB/groups.yml.
+#   4. Start the server or run /tab reload, then look for [TAB] Enabled in the console.
+#
+# If your old groups.yml has your own group sections (for example owner:, admin:,
+# vip:, default:) with tabprefix, customtabname or tabsuffix, those keys override
+# _DEFAULT_ for players in that group. Remove those three keys from the group
+# sections (or copy these values into them) so every group gets the Sonion style.
+# Keep your tagprefix / tagsuffix values there if you use them for nametags.
+#
+# The <font:sonion:ui> star glyph U+E01A needs the Tasty Treats resource pack.
+# %group% is the player's TAB group (LuckPerms / Vault primary group) and
+# %player% is the player name. TAB keeps the tab list disabled (vanilla list)
+# if this file or config.yml has a syntax error, so check the console.
+
+_DEFAULT_:
+  tabprefix: "<font:sonion:ui>\uE01A</font> <#FFD75E>%group%</#FFD75E> <#5A4A7A>»</#5A4A7A> "
+  customtabname: "%player%"
+  tabsuffix: ""
+  tagprefix: "%luckperms-prefix%"
+  tagsuffix: "%luckperms-suffix%"

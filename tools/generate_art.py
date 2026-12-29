@@ -2415,6 +2415,661 @@ def make_sonion_hud_textures() -> dict[str, Image.Image]:
 
 
 # ---------------------------------------------------------------------------
+# Sonion MC inventory GUIs: survival inventory + creative inventory (26.2)
+# ---------------------------------------------------------------------------
+GUI_CONTAINER_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "container"
+GUI_CREATIVE_DIR = GUI_CONTAINER_DIR / "creative_inventory"
+GUI_CREATIVE_SPRITE_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "sprites" / "container" / "creative_inventory"
+GUI_SLOT_SPRITE_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "sprites" / "container" / "slot"
+
+# Light lavender panel: the client draws container titles and "Crafting" in dark
+# gray (#404040, no shadow), so the panel behind that text must stay light.
+INV_FILL = c("#E9DCFF")
+INV_SLOT_TOP = ui_rgba("2B1A52")
+INV_SLOT_BOT = ui_rgba("130A28")
+INV_FRAME_SIDES = (("top", 0, -1), ("bottom", 0, 1), ("left", -1, 0), ("right", 1, 0))
+
+
+def _inv_hue(gx: float, width: int) -> Color:
+    """Panel-wide purple -> pink hue, the same ramp as the hotbar HUD bar."""
+    return ui_mix(UI_PURPLE, UI_PINK, max(0.0, min(1.0, gx / (width - 1))))
+
+
+def _inv_panel_mask(x: int, y: int, w: int, h: int) -> bool:
+    """Vanilla 26.2 GUI panel outline: rounded corners cut TL 2, TR 3, BL 3, BR 2."""
+    if x < 0 or y < 0 or x >= w or y >= h:
+        return False
+    return (
+        x + y >= 2
+        and (w - 1 - x) + y >= 3
+        and x + (h - 1 - y) >= 3
+        and (w - 1 - x) + (h - 1 - y) >= 2
+    )
+
+
+def _ring_layers(inside: set[tuple[int, int]], count: int):
+    """Peel `count` pixel rings off a shape: layer 1 is the hull, layer k the
+    pixels next to layer k-1. Also reports which sides face the previous ring."""
+    layers: dict[tuple[int, int], int] = {}
+    sides: dict[tuple[int, int], set[str]] = {}
+    prev: set[tuple[int, int]] = set()
+    for layer in range(1, count + 1):
+        cur: dict[tuple[int, int], set[str]] = {}
+        for (x, y) in inside:
+            if (x, y) in layers:
+                continue
+            found: set[str] = set()
+            for name, dx, dy in INV_FRAME_SIDES:
+                p = (x + dx, y + dy)
+                if layer == 1:
+                    if p not in inside:
+                        found.add(name)
+                elif p in prev:
+                    found.add(name)
+            if found:
+                cur[(x, y)] = found
+        for p in cur:
+            layers[p] = layer
+        sides.update(cur)
+        prev = set(cur)
+    return layers, sides
+
+
+def _paint_inv_panel(cv: Canvas, w: int, h: int) -> None:
+    """Rounded panel: 1 px ink outline, 2 px beveled purple->pink gradient frame, light fill."""
+    inside = {(x, y) for y in range(h) for x in range(w) if _inv_panel_mask(x, y, w, h)}
+    layers, sides = _ring_layers(inside, 3)
+    for y in range(h):
+        for x in range(w):
+            if (x, y) not in inside:
+                continue
+            hue = _inv_hue(x, w)
+            layer = layers.get((x, y))
+            if layer is None:
+                col = INV_FILL
+                if layers.get((x, y - 1)) == 3:
+                    col = ui_mix(INV_FILL, UI_PURPLE, 0.14)
+                elif layers.get((x - 1, y)) == 3:
+                    col = ui_mix(INV_FILL, UI_PURPLE, 0.07)
+                elif layers.get((x, y + 1)) == 3:
+                    col = ui_mix(INV_FILL, UI_WHITE, 0.75)
+                elif layers.get((x + 1, y)) == 3:
+                    col = ui_mix(INV_FILL, UI_WHITE, 0.45)
+            elif layer == 1:
+                col = UI_INK
+            else:
+                s = sides[(x, y)]
+                if layer == 2:
+                    if "top" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.55)
+                    elif "left" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.38)
+                    elif "right" in s:
+                        col = ui_mix(hue, UI_INK, 0.30)
+                    else:
+                        col = ui_mix(hue, UI_INK, 0.38)
+                else:
+                    if "top" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.20)
+                    elif "left" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.10)
+                    elif "right" in s:
+                        col = ui_mix(hue, UI_INK, 0.20)
+                    else:
+                        col = ui_mix(hue, UI_INK, 0.24)
+            cv.p(x, y, col)
+
+
+def _paint_inv_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
+    """18x18 slot in the hotbar cell style. The 16x16 item window is (x0+1..x0+16, y0+1..y0+16)."""
+    for ly in range(18):
+        for lx in range(18):
+            gx, gy = x0 + lx, y0 + ly
+            hue = _inv_hue(gx, w)
+            if 1 <= lx <= 16 and 1 <= ly <= 16:
+                if (lx, ly) in ((1, 1), (16, 1), (1, 16), (16, 16)):
+                    col = ui_mix(hue, UI_INK, 0.35 if ly == 1 else 0.55)
+                else:
+                    t = (ly - 1) / 15.0
+                    base = ui_mix(INV_SLOT_TOP, INV_SLOT_BOT, t)
+                    if ly == 1:
+                        base = ui_mix(base, UI_WHITE, 0.12)
+                    elif ly == 16:
+                        base = ui_mix(base, UI_INK, 0.30)
+                    elif lx == 1 and ly < 9:
+                        base = ui_mix(base, UI_WHITE, 0.05)
+                    elif lx == 16:
+                        base = ui_mix(base, UI_INK, 0.12)
+                    col = ui_alpha(base, 255)
+                cv.p(gx, gy, col)
+                continue
+            if ly == 0 and lx in (0, 17):
+                col = ui_mix(hue, UI_INK, 0.35)
+            elif ly == 17 and lx in (0, 17):
+                col = ui_mix(hue, UI_INK, 0.55)
+            elif ly == 0:
+                col = ui_mix(hue, UI_WHITE, 0.55)
+            elif ly == 17:
+                col = ui_mix(hue, UI_INK, 0.55)
+            elif lx == 0:
+                col = ui_mix(hue, UI_WHITE, 0.36 if ly < 9 else 0.14)
+            else:  # lx == 17
+                col = ui_mix(hue, UI_INK, 0.52)
+            cv.p(gx, gy, col)
+
+
+def _paint_hotbar_tray(cv: Canvas, x0: int, y0: int, w: int) -> None:
+    """22 px hotbar bar (ink outline + hue rim + gold corner studs) around a 9-slot row at (x0, y0)."""
+    tx0, ty0, tw, th = x0 - 2, y0 - 2, 9 * 18 + 4, 22
+    inside = {(x, y) for y in range(th) for x in range(tw) if _corner_in(x, y, 0, 0, tw - 1, th - 1, 2)}
+    layers, sides = _ring_layers(inside, 2)
+    for (lx, ly), layer in layers.items():
+        gx, gy = tx0 + lx, ty0 + ly
+        hue = _inv_hue(gx, w)
+        if layer == 1:
+            col = UI_INK
+        else:
+            s = sides[(lx, ly)]
+            if "top" in s:
+                col = ui_mix(hue, UI_WHITE, 0.52)
+            elif "left" in s:
+                col = ui_mix(hue, UI_WHITE, 0.34)
+            elif "right" in s:
+                col = ui_mix(hue, UI_INK, 0.48)
+            else:
+                col = ui_mix(hue, UI_INK, 0.55)
+        cv.p(gx, gy, col)
+    # gold corner studs on the rim, like the hotbar bar ends
+    for lx, ly, col in (
+        (2, 1, ui_mix(UI_GOLD, UI_WHITE, 0.55)),
+        (tw - 3, 1, UI_GOLD),
+        (2, th - 2, UI_GOLD),
+        (tw - 3, th - 2, UI_GOLD_D),
+    ):
+        cv.p(tx0 + lx, ty0 + ly, col)
+
+
+def _paint_divider(cv: Canvas, x0: int, x1: int, y: int, w: int) -> None:
+    """2 px gradient line with a small gold jewel at the centre."""
+    for x in range(x0, x1 + 1):
+        hue = _inv_hue(x, w)
+        cv.p(x, y, ui_mix(hue, UI_WHITE, 0.35))
+        cv.p(x, y + 1, ui_mix(hue, UI_INK, 0.08))
+    cx = (x0 + x1) // 2
+    for dx, dy, col in (
+        (-2, 1, UI_GOLD_D), (-1, 1, UI_GOLD), (0, 1, UI_WHITE), (1, 1, UI_WHITE), (2, 1, UI_GOLD), (3, 1, UI_GOLD_D),
+        (-1, 0, ui_mix(UI_GOLD, UI_WHITE, 0.55)), (0, 0, UI_WHITE), (1, 0, ui_mix(UI_GOLD, UI_WHITE, 0.60)), (2, 0, UI_GOLD),
+    ):
+        cv.p(cx + dx, y + dy, col)
+
+
+def _paint_framed_window(cv: Canvas, x0: int, y0: int, x1: int, y1: int, w: int, highlight: bool) -> None:
+    """Dark framed window (player preview or sunken field). `highlight` = raised frame,
+    otherwise sunken (dark top/left rim, lit bottom/right rim)."""
+    inside = {(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if _corner_in(x, y, x0, y0, x1, y1, 1)}
+    layers, sides = _ring_layers(inside, 2)
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if (x, y) not in inside:
+                continue
+            gx, gy = x, y
+            hue = _inv_hue(gx, w)
+            layer = layers.get((x, y))
+            if layer == 1:
+                col = UI_INK
+            elif layer == 2:
+                s = sides[(x, y)]
+                if highlight:
+                    if "top" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.50)
+                    elif "left" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.34)
+                    elif "right" in s:
+                        col = ui_mix(hue, UI_INK, 0.34)
+                    else:
+                        col = ui_mix(hue, UI_INK, 0.45)
+                else:
+                    if "bottom" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.30)
+                    elif "right" in s:
+                        col = ui_mix(hue, UI_WHITE, 0.18)
+                    elif "top" in s:
+                        col = ui_mix(hue, UI_INK, 0.50)
+                    else:
+                        col = ui_mix(hue, UI_INK, 0.35)
+            else:
+                t = (y - y0) / (y1 - y0)
+                col = ui_mix(ui_rgba("1B0E34"), ui_rgba("281748"), t)
+                if highlight:
+                    col = ui_mix(ui_rgba("241442"), ui_rgba("0F0820"), t)
+                    cx = (x0 + x1) / 2.0
+                    half = max(1.0, (x1 - x0) / 2.0)
+                    d = abs(x - cx) / half + t * 1.3
+                    if d < 1.0:
+                        col = ui_mix(col, UI_PURPLE, 0.22 * (1.0 - d))
+                    if layers.get((x, y - 1)) == 2:
+                        col = ui_mix(col, UI_INK, 0.45)
+                    elif layers.get((x, y + 1)) == 2:
+                        col = ui_mix(col, UI_PURPLE, 0.10)
+            if layer is not None and layer >= 2:
+                col = ui_alpha(col, 255)
+            cv.p(gx, gy, col)
+
+
+def _paint_crafting_arrow(cv: Canvas, x0: int, y0: int) -> None:
+    """16x13 crafting arrow at (x0, y0), same footprint as the vanilla 26.2 arrow."""
+    def in_arrow(dx: int, dy: int) -> bool:
+        if 1 <= dx <= 9 and 5 <= dy <= 7:
+            return True
+        return 9 <= dx <= 14 and abs(dy - 6) <= 14 - dx
+
+    for ly in range(13):
+        for lx in range(16):
+            if in_arrow(lx, ly):
+                if lx <= 9:
+                    hue = ui_mix(UI_PURPLE, UI_PINK, (lx - 1) / 8.0)
+                    if ly == 5:
+                        col = ui_mix(hue, UI_WHITE, 0.45)
+                    elif ly == 7:
+                        col = ui_mix(hue, UI_INK, 0.25)
+                    else:
+                        col = hue
+                else:
+                    t = (ly - 1) / 10.0
+                    col = ui_mix(ui_mix(UI_GOLD, UI_WHITE, 0.55), UI_GOLD_D, t)
+                    if ly == lx - 8:
+                        col = ui_mix(UI_GOLD, UI_WHITE, 0.72)
+                cv.p(x0 + lx, y0 + ly, col)
+            elif any(in_arrow(lx + dx, ly + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                cv.p(x0 + lx, y0 + ly, UI_INK)
+
+
+def _paint_scroll_track(cv: Canvas, w: int) -> None:
+    _paint_framed_window(cv, 174, 17, 187, 128, w, highlight=False)
+
+
+def _paint_destroy_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
+    """18x18 destroy-item slot (creative hotbar tab) in rose, with a bright X (vanilla 26.2 footprint)."""
+    hue = c("#FF4D7E")
+    for ly in range(18):
+        for lx in range(18):
+            gx, gy = x0 + lx, y0 + ly
+            if 1 <= lx <= 16 and 1 <= ly <= 16:
+                if (lx, ly) in ((1, 1), (16, 1), (1, 16), (16, 16)):
+                    col = ui_mix(hue, UI_INK, 0.45)
+                else:
+                    t = (ly - 1) / 15.0
+                    base = ui_mix(ui_rgba("4A1230"), ui_rgba("260A1C"), t)
+                    if ly == 1:
+                        base = ui_mix(base, c("#FF8AAE"), 0.18)
+                    elif ly == 16:
+                        base = ui_mix(base, UI_INK, 0.30)
+                    col = base
+                cv.p(gx, gy, col)
+                continue
+            if ly == 0 and lx in (0, 17):
+                col = ui_mix(hue, UI_INK, 0.40)
+            elif ly == 17 and lx in (0, 17):
+                col = ui_mix(hue, UI_INK, 0.60)
+            elif ly == 0:
+                col = ui_mix(hue, UI_WHITE, 0.50)
+            elif ly == 17:
+                col = ui_mix(hue, UI_INK, 0.55)
+            elif lx == 0:
+                col = ui_mix(hue, UI_WHITE, 0.32 if ly < 9 else 0.12)
+            else:
+                col = ui_mix(hue, UI_INK, 0.50)
+            cv.p(gx, gy, col)
+    for k in range(11):
+        for px_, py_ in ((3 + k, 3 + k), (4 + k, 3 + k), (14 - k, 3 + k), (13 - k, 3 + k)):
+            if not (3 <= px_ <= 14 and 3 <= py_ <= 13):
+                continue
+            if py_ <= 5:
+                col = c("#FFB1C9")
+            elif py_ >= 12:
+                col = c("#C22A5E")
+            else:
+                col = c("#FF4D7E")
+            cv.p(x0 + px_, y0 + py_, col)
+
+
+def _inv_survival_slots() -> list[tuple[int, int]]:
+    """Vanilla 26.2 InventoryScreen slot origins (18x18 cells, items sit at +1,+1)."""
+    slots = [(7, 7 + 18 * i) for i in range(4)]            # helmet, chestplate, leggings, boots
+    slots.append((76, 61))                                  # offhand
+    slots += [(97, 17), (115, 17), (97, 35), (115, 35)]    # 2x2 crafting grid
+    slots.append((153, 27))                                 # crafting result
+    for row in range(3):
+        slots += [(7 + 18 * col, 83 + 18 * row) for col in range(9)]
+    slots += [(7 + 18 * col, 141) for col in range(9)]      # hotbar row
+    return slots
+
+
+def _inv_creative_slots() -> list[tuple[int, int]]:
+    """Vanilla 26.2 creative item grid (5x9) + hotbar row origins."""
+    slots = []
+    for row in range(5):
+        slots += [(8 + 18 * col, 17 + 18 * row) for col in range(9)]
+    slots += [(8 + 18 * col, 111) for col in range(9)]
+    return slots
+
+
+def make_inventory_background() -> Image.Image:
+    w, h = 176, 166
+    cv = Canvas(256, 256)  # the client blits the 176x166 region from a 256x256 sheet
+    _paint_inv_panel(cv, w, h)
+    # framed on the vanilla black player box (26..74, 8..77); the client draws the player model on top
+    _paint_framed_window(cv, 26, 8, 74, 77, w, highlight=True)
+    _paint_crafting_arrow(cv, 135, 29)
+    _paint_divider(cv, 7, 168, 80, w)
+    _paint_hotbar_tray(cv, 7, 141, w)
+    for (x0, y0) in _inv_survival_slots():
+        _paint_inv_slot(cv, x0, y0, w)
+    return cv.img
+
+
+def _make_creative_base() -> Canvas:
+    w, h = 195, 136
+    cv = Canvas(256, 256)  # the client blits the 195x136 region from a 256x256 sheet
+    _paint_inv_panel(cv, w, h)
+    _paint_scroll_track(cv, w)
+    _paint_divider(cv, 8, 169, 107, w)
+    _paint_hotbar_tray(cv, 8, 111, w)
+    for (x0, y0) in _inv_creative_slots():
+        _paint_inv_slot(cv, x0, y0, w)
+    return cv
+
+
+def make_creative_tab_items() -> Image.Image:
+    return _make_creative_base().img
+
+
+def make_creative_tab_search() -> Image.Image:
+    cv = _make_creative_base()
+    # vanilla 26.2 search EditBox area: 90x12 at (80, 4); the EditBox text is white on this dark field
+    _paint_framed_window(cv, 80, 4, 169, 15, 195, highlight=False)
+    return cv.img
+
+
+def make_creative_tab_inventory() -> Image.Image:
+    """Creative "Survival Inventory" (HOTBAR type) tab: armor/offhand slots around the preview, 3x9 + hotbar, X slot."""
+    w, h = 195, 136
+    cv = Canvas(256, 256)
+    _paint_inv_panel(cv, w, h)
+    _paint_framed_window(cv, 73, 6, 104, 48, w, highlight=True)
+    _paint_divider(cv, 8, 169, 107, w)
+    _paint_hotbar_tray(cv, 8, 111, w)
+    top_slots = [(53, 5), (107, 5), (34, 19), (53, 32), (107, 32)]
+    for (x0, y0) in top_slots + _inv_creative_slots():
+        _paint_inv_slot(cv, x0, y0, w)
+    _paint_destroy_slot(cv, 172, 111, w)
+    return cv.img
+
+
+# --- Creative tab sprites (26x32) -------------------------------------------
+# Vanilla 26.2 tab shapes as pixel roles: '#' ink, 'W' highlight, '-' shadow,
+# '.' panel fill, 'o' unselected fill, ' ' transparent. Top tabs are drawn 28 px
+# above the panel; bottom tabs start 4 px above the panel bottom edge. The client
+# draws unselected tabs first, then the panel, then the selected tab on top.
+_TAB_SHAPES: dict[tuple[str, bool, int], list[list[str]]] = {}
+
+
+def _tab_shape(side: str, selected: bool, idx: int) -> list[list[str]]:
+    key = (side, selected, idx)
+    if key in _TAB_SHAPES:
+        return _TAB_SHAPES[key]
+    g = [[" "] * 26 for _ in range(32)]
+
+    def row(y: int, x0: int, x1: int, ch: str) -> None:
+        for x in range(x0, x1 + 1):
+            g[y][x] = ch
+
+    if side == "top":
+        if not selected:
+            row(2, 2, 22, "#")
+            g[3][1] = g[3][23] = "#"
+            row(3, 2, 22, "W")
+            g[4][0] = g[4][24] = "#"
+            row(4, 1, 22, "W")
+            g[4][23] = "o"
+            g[5][0] = g[5][25] = "#"
+            row(5, 1, 3, "W")
+            row(5, 4, 22, "o")
+            row(5, 23, 24, "-")
+            for y in range(6, 32):
+                g[y][0] = g[y][25] = "#"
+                row(y, 1, 2, "W")
+                row(y, 3, 22, "o")
+                row(y, 23, 24, "-")
+        else:
+            row(0, 2, 22, "#")
+            g[1][1] = g[1][23] = "#"
+            row(1, 2, 22, "W")
+            g[2][0] = g[2][24] = "#"
+            row(2, 1, 22, "W")
+            g[2][23] = "."
+            g[3][0] = g[3][25] = "#"
+            row(3, 1, 3, "W")
+            row(3, 4, 22, ".")
+            row(3, 23, 24, "-")
+            for y in range(4, 32):
+                g[y][0] = g[y][25] = "#"
+                row(y, 1, 2, "W")
+                row(y, 3, 22, ".")
+                row(y, 23, 24, "-")
+            # rows 29..31 are drawn over the panel's top frame
+            row(29, 0, 2, "W")
+            row(29, 3, 22, ".")
+            g[29][25] = "W"
+            row(30, 0, 2, "W")
+            row(30, 3, 22, ".")
+            g[30][23] = "-"
+            g[30][24] = g[30][25] = "W"
+            row(31, 0, 25, ".")
+            if idx == 1:
+                g[29][0] = g[30][0] = "#"
+                g[31][0] = "#"
+                g[31][1] = g[31][2] = "W"
+            elif idx == 7:
+                g[29][25] = g[30][25] = "#"
+                g[30][24] = "-"
+                g[31][23] = g[31][24] = "-"
+                g[31][25] = "#"
+    else:
+        if not selected:
+            for y in range(0, 25):
+                g[y][0] = g[y][25] = "#"
+                row(y, 1, 2, "W")
+                row(y, 3, 22, "o")
+                row(y, 23, 24, "-")
+            g[25][1] = "#"
+            g[25][2] = "o"
+            row(25, 3, 24, "-")
+            g[25][25] = "#"
+            g[26][2] = "#"
+            row(26, 3, 23, "-")
+            g[26][24] = "#"
+            row(27, 3, 23, "#")
+        else:
+            row(0, 0, 25, ".")
+            row(1, 0, 1, "-")
+            g[1][2] = "W"
+            row(1, 3, 22, ".")
+            row(1, 23, 25, "-")
+            g[2][0] = "-"
+            g[2][1] = g[2][2] = "W"
+            row(2, 3, 22, ".")
+            row(2, 23, 25, "-")
+            for y in range(3, 29):
+                g[y][0] = g[y][25] = "#"
+                row(y, 1, 2, "W")
+                row(y, 3, 22, ".")
+                row(y, 23, 24, "-")
+            g[29][1] = "#"
+            g[29][2] = "."
+            row(29, 3, 24, "-")
+            g[29][25] = "#"
+            g[30][2] = "#"
+            row(30, 3, 23, "-")
+            g[30][24] = "#"
+            row(31, 3, 23, "#")
+            if idx == 1:
+                for y in (0, 1, 2):
+                    g[y][0] = "#"
+                g[0][1] = g[0][2] = "W"
+                g[1][1] = g[1][2] = "W"
+                g[2][1] = g[2][2] = "W"
+            elif idx == 7:
+                for y in (0, 1, 2):
+                    g[y][25] = "#"
+                g[0][23] = g[0][24] = "-"
+    _TAB_SHAPES[key] = g
+    return g
+
+
+def _tab_pixel_color(role: str, side: str, selected: bool, idx: int, lx: int, y: int, panel_w: int) -> Color | None:
+    if role == " ":
+        return None
+    tab_x = 27 * (idx - 1) if side == "top" else panel_w - 27 * (8 - idx) + 1
+    hue = _inv_hue(tab_x + lx, panel_w)
+    if role == "#":
+        return UI_INK
+    if selected:
+        if role == ".":
+            return INV_FILL
+        # gold crest on the outer edge: top rows 1-2 for top tabs, bottom rows 29-30 for bottom tabs
+        if side == "top" and y in (1, 2) and role == "W":
+            return ui_mix(UI_GOLD, UI_WHITE, 0.55) if y == 1 else UI_GOLD
+        if side == "bottom" and y in (29, 30) and role == "-":
+            return UI_GOLD if y == 29 else ui_mix(UI_GOLD, UI_INK, 0.30)
+        if role == "W":
+            if side == "top" and y in (29, 30):
+                return ui_mix(hue, UI_WHITE, 0.55 if y == 29 else 0.20)
+            if side == "bottom" and y in (0, 1, 2):
+                return ui_mix(hue, UI_WHITE, 0.55 if y == 0 else (0.38 if y == 1 else 0.22))
+            if lx == 1:
+                return ui_mix(hue, UI_WHITE, 0.50)
+            if lx == 2:
+                return ui_mix(hue, UI_WHITE, 0.24)
+            return ui_mix(hue, UI_WHITE, 0.15)
+        return ui_mix(hue, UI_INK, 0.32 if (side == "bottom" and y in (1, 2)) else 0.34)
+    # unselected tab: dark purple body, gradient rim
+    if role == "o":
+        base = ui_mix(ui_rgba("3E2676"), ui_rgba("1E0F40"), y / 31.0)
+        return ui_mix(base, hue, 0.16)
+    if role == "W":
+        if lx <= 3:
+            return ui_mix(hue, UI_WHITE, 0.44 if lx <= 2 else 0.30)
+        return ui_mix(hue, UI_WHITE, 0.50)
+    if role == "-":
+        return ui_mix(hue, UI_INK, 0.36)
+    return ui_mix(hue, UI_INK, 0.25)
+
+
+def make_creative_tab_sprite(side: str, selected: bool, idx: int, panel_w: int = 195) -> Image.Image:
+    shape = _tab_shape(side, selected, idx)
+    cv = Canvas(26, 32)
+    for y in range(32):
+        for x in range(26):
+            col = _tab_pixel_color(shape[y][x], side, selected, idx, x, y, panel_w)
+            if col is not None:
+                cv.p(x, y, col)
+    return cv.img
+
+
+def make_creative_scroller(disabled: bool = False) -> Image.Image:
+    """12x15 scrollbar grip in the hotbar style (same size as the vanilla sprite)."""
+    w, h = 12, 15
+    cv = Canvas(w, h)
+    ink = ui_mix(UI_INK, c("#2A2440"), 0.45) if disabled else UI_INK
+    for y in range(h):
+        for x in range(w):
+            if not _corner_in(x, y, 0, 0, w - 1, h - 1, 1):
+                continue
+            layer = min(x, y, w - 1 - x, h - 1 - y)
+            corner_cut = (x, y) in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2))
+            t = (y - 2) / (h - 5)
+            hue = ui_mix(UI_PURPLE, UI_PINK, y / (h - 1))
+            if layer == 0 or corner_cut:
+                col = ink
+            elif layer == 1:
+                if disabled:
+                    col = ui_mix(ui_rgba("4A4466"), ui_rgba("322C4C"), y / (h - 1))
+                elif y <= 2:
+                    col = ui_mix(hue, UI_WHITE, 0.50)
+                elif y >= h - 3:
+                    col = ui_mix(hue, UI_INK, 0.40)
+                elif x == 1:
+                    col = ui_mix(hue, UI_WHITE, 0.28)
+                else:
+                    col = ui_mix(hue, UI_INK, 0.30)
+            elif disabled:
+                col = ui_mix(ui_rgba("3C3656"), ui_rgba("28223F"), t)
+            else:
+                col = ui_mix(ui_rgba("43297F"), ui_rgba("241347"), t)
+            cv.p(x, y, col)
+    if disabled:
+        for gx in range(4, 8):
+            cv.p(gx, 7, ui_mix(c("#6A6288"), c("#4A4466"), (gx - 4) / 3.0))
+    else:
+        for gy in (4, 7, 10):
+            for gx in range(3, 9):
+                col = ui_mix(UI_PURPLE, UI_PINK, (gx - 3) / 5.0)
+                if gy == 4:
+                    col = ui_mix(col, UI_WHITE, 0.35)
+                cv.p(gx, gy, col)
+    return cv.img
+
+
+# --- Empty-slot icons (vanilla 26.2 16x16 masks, recoloured for dark slots) ---
+_EMPTY_SLOT_MASKS = {
+    "helmet": [0x0, 0x0, 0x0, 0x7E0, 0x810, 0x1008, 0x1008, 0x1008, 0x1668, 0x1008, 0x810, 0x810, 0x420, 0x3C0, 0x0, 0x0],
+    "chestplate": [0x0, 0x0, 0xFF0, 0x300C, 0x4002, 0x4002, 0x4002, 0x2004, 0x2004, 0x1008, 0x1008, 0x1008, 0x1008, 0x810, 0x7E0, 0x0],
+    "leggings": [0x0, 0x0, 0xFF0, 0x1008, 0x1008, 0x1008, 0x1188, 0x1248, 0x1248, 0x1248, 0x1248, 0x1248, 0x1248, 0x1248, 0x1E78, 0x0],
+    "boots": [0x0, 0x0, 0x0, 0xE70, 0x1248, 0x1248, 0x1248, 0x1248, 0x1248, 0x2244, 0x4242, 0x4422, 0x781E, 0x0, 0x0, 0x0],
+    "shield": [0x0, 0x180, 0xE70, 0x300C, 0x4002, 0x4002, 0x2004, 0x2004, 0x2004, 0x1008, 0x1008, 0x1008, 0x810, 0x660, 0x180, 0x0],
+}
+
+
+def make_empty_slot_icon(name: str) -> Image.Image:
+    cv = Canvas(16, 16)
+    col = ui_mix(UI_MUTED, UI_PURPLE, 0.25)
+    for y, bits in enumerate(_EMPTY_SLOT_MASKS[name]):
+        for x in range(16):
+            if bits & (1 << x):
+                cv.p(x, y, col)
+    return cv.img
+
+
+def make_sonion_inventory_textures() -> dict[str, Image.Image]:
+    GUI_CONTAINER_DIR.mkdir(parents=True, exist_ok=True)
+    GUI_CREATIVE_DIR.mkdir(parents=True, exist_ok=True)
+    GUI_CREATIVE_SPRITE_DIR.mkdir(parents=True, exist_ok=True)
+    GUI_SLOT_SPRITE_DIR.mkdir(parents=True, exist_ok=True)
+    out: dict[str, Image.Image] = {}
+
+    def keep(key: str, img: Image.Image, path: Path) -> None:
+        img.save(path)
+        out[key] = img
+
+    keep("inventory", make_inventory_background(), GUI_CONTAINER_DIR / "inventory.png")
+    keep("tab_items", make_creative_tab_items(), GUI_CREATIVE_DIR / "tab_items.png")
+    keep("tab_inventory", make_creative_tab_inventory(), GUI_CREATIVE_DIR / "tab_inventory.png")
+    keep("tab_item_search", make_creative_tab_search(), GUI_CREATIVE_DIR / "tab_item_search.png")
+    for side in ("top", "bottom"):
+        for selected in (False, True):
+            state = "selected" if selected else "unselected"
+            for idx in range(1, 8):
+                key = f"tab_{side}_{state}_{idx}"
+                keep(key, make_creative_tab_sprite(side, selected, idx), GUI_CREATIVE_SPRITE_DIR / f"{key}.png")
+    keep("scroller", make_creative_scroller(False), GUI_CREATIVE_SPRITE_DIR / "scroller.png")
+    keep("scroller_disabled", make_creative_scroller(True), GUI_CREATIVE_SPRITE_DIR / "scroller_disabled.png")
+    for name in _EMPTY_SLOT_MASKS:
+        keep(f"slot/{name}", make_empty_slot_icon(name), GUI_SLOT_SPRITE_DIR / f"{name}.png")
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Sonion MC mock-up previews (sidebar + hotbar)
 # ---------------------------------------------------------------------------
 MOCK_HEART = [
@@ -2970,6 +3625,96 @@ def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image) -> Image.
     )
 
 
+def _mock_avatar_base() -> Image.Image:
+    """17x43 blocky stand-in for the player model in the inventory preview windows (mock art, not a skin)."""
+    cv = Canvas(17, 43)
+    skin, hair, shirt, pants, shoe = c("#F1C27D"), c("#6B4A2F"), UI_PURPLE, c("#2B1A52"), c("#0F0820")
+    cv.rect(2, 0, 14, 12, skin)                 # head
+    cv.rect(2, 0, 14, 3, hair)
+    cv.rect(2, 4, 3, 6, hair)
+    cv.rect(13, 4, 14, 6, hair)
+    cv.rect(4, 8, 5, 9, c("#3B2A4A"))           # eyes
+    cv.rect(11, 8, 12, 9, c("#3B2A4A"))
+    cv.rect(8, 11, 10, 11, c("#C98B6B"))        # mouth
+    cv.rect(3, 14, 13, 28, shirt)               # torso
+    cv.rect(3, 14, 13, 15, ui_mix(shirt, UI_WHITE, 0.3))
+    cv.rect(3, 26, 13, 28, c("#2B1749"))
+    cv.rect(7, 16, 9, 18, UI_GOLD)
+    cv.rect(0, 14, 2, 27, shirt)                # arms
+    cv.rect(14, 14, 16, 27, shirt)
+    cv.rect(0, 24, 2, 27, skin)
+    cv.rect(14, 24, 16, 27, skin)
+    cv.rect(3, 29, 7, 40, pants)                # legs
+    cv.rect(9, 29, 13, 40, pants)
+    cv.rect(3, 41, 7, 42, shoe)
+    cv.rect(9, 41, 13, 42, shoe)
+    return cv.img
+
+
+def _mock_place_avatar(dst: Image.Image, cx: int, bottom: int, height: int) -> None:
+    base = _mock_avatar_base()
+    w = max(1, round(base.width * height / base.height))
+    img = base.resize((w, height), Image.Resampling.NEAREST)
+    dst.alpha_composite(img, (cx - w // 2, bottom - height))
+
+
+def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str, Image.Image]) -> Image.Image:
+    """Mock-up of the survival inventory and the creative inventory drawn with the real pack textures."""
+    W, H = 404, 214
+    scene = Image.new("RGBA", (W, H), c("#1B1030"))
+    sp = scene.load()
+    for y in range(H):
+        col = ui_mix(c("#1B1030"), c("#3A1F63"), y / (H - 1))
+        for x in range(W):
+            sp[x, y] = col
+    font = _mock_font(12)
+    label = c("#404040")  # vanilla container label color (-12566464)
+
+    def put_item(x: int, y: int, key: str) -> None:
+        icon = sprites[key].resize((16, 16), Image.Resampling.LANCZOS)
+        scene.alpha_composite(icon, (x + 1, y + 1))
+
+    # --- Survival inventory (left), panel at (10, 26) ---
+    sx, sy = 10, 26
+    scene.alpha_composite(inv["inventory"], (sx, sy))
+    _mock_text(scene, sx + 97, sy + 6, "Crafting", font, color=label, shadow=False)
+    _mock_place_avatar(scene, sx + 50, sy + 75, 54)
+    for i, key in enumerate(("cheese_helmet", "cheese_chestplate", "cheese_leggings", "cheese_boots")):
+        put_item(sx + 7, sy + 7 + 18 * i, key)
+    put_item(sx + 76, sy + 61, "block_of_cheese")
+    for i, key in enumerate(("block_of_cheese", "block_of_cheese", "mozzarella_sticks", "orange_juice")):
+        put_item(sx + (97, 115, 97, 115)[i], sy + (17, 17, 35, 35)[i], key)
+    put_item(sx + 153, sy + 27, "burger")
+    grid_row0 = ("burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese", "block_of_cheese", "block_of_cheese", "cheese_helmet", "cheese_chestplate")
+    for i, key in enumerate(grid_row0):
+        put_item(sx + 7 + 18 * i, sy + 83, key)
+    put_item(sx + 7, sy + 101, "cheese_leggings")
+    put_item(sx + 25, sy + 101, "cheese_boots")
+    for i, key in enumerate(("burger", "grilled_cheese", "orange_juice")):
+        put_item(sx + 7 + 18 * i, sy + 141, key)
+
+    # --- Creative inventory (right), panel at (206, 44); selected top tab = 2 ---
+    cx, cy = 206, 44
+    cw, ch = 195, 136
+    for idx in range(1, 8):
+        scene.alpha_composite(inv[f"tab_top_unselected_{idx}"], (cx + 27 * (idx - 1), cy - 28))
+        scene.alpha_composite(inv[f"tab_bottom_unselected_{idx}"], (cx + cw - 27 * (8 - idx) + 1, cy + ch - 4))
+    scene.alpha_composite(inv["tab_items"], (cx, cy))
+    scene.alpha_composite(inv["tab_top_selected_2"], (cx + 27, cy - 28))  # drawn on top of the panel, like the client
+    scene.alpha_composite(inv["scroller"], (cx + 175, cy + 18))
+    _mock_text(scene, cx + 8, cy + 6, "Building Blocks", font, color=label, shadow=False)
+    for i, key in enumerate(("burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese", "cheese_helmet", "cheese_chestplate", "cheese_leggings", "cheese_boots")):
+        put_item(cx + 8 + 18 * i, cy + 17, key)
+    for i, key in enumerate(("burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese")):
+        put_item(cx + 8 + 18 * i, cy + 111, key)
+    return _mock_finalize(
+        scene,
+        "SONION MC INVENTORIES",
+        "Mock-up: survival inventory + creative tab, drawn with the pack textures.",
+        "Tasty Treats pack",
+    )
+
+
 def main() -> None:
     ITEM_DIR.mkdir(parents=True, exist_ok=True)
     DOCS.mkdir(parents=True, exist_ok=True)
@@ -3004,11 +3749,13 @@ def main() -> None:
     gui_preview.save(DOCS / "gui_preview.png")
     logo, divider, icons = write_sonion_font_assets()
     hud = make_sonion_hud_textures()
+    inv = make_sonion_inventory_textures()
     make_sonion_scoreboard_preview(logo, divider, icons).save(DOCS / "sonion_scoreboard_preview.png")
     make_sonion_hotbar_preview(sprites, hud).save(DOCS / "sonion_hotbar_preview.png")
     make_sonion_crosshair_preview(hud).save(DOCS / "sonion_crosshair_preview.png")
     make_sonion_tablist_preview(logo, icons).save(DOCS / "sonion_tablist_preview.png")
-    print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, HUD sprites and Sonion mock-ups.")
+    make_sonion_inventory_preview(sprites, inv).save(DOCS / "sonion_inventory_preview.png")
+    print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, HUD sprites, inventory GUIs and Sonion mock-ups.")
 
 
 if __name__ == "__main__":
