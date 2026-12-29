@@ -2088,11 +2088,17 @@ def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image]:
     logo.save(SONION_FONT_TEX / "logo.png")
     divider.save(SONION_FONT_TEX / "divider.png")
     icons.save(SONION_FONT_TEX / "icons.png")
-    icon_chars = [[chr(0xE010 + i) for i in range(6)], [chr(0xE010 + i) for i in range(6, 12)]]
+    # Minecraft 26.2 bitmap fonts take "chars" as a list of row strings, one
+    # code point per glyph cell (a list of lists fails to parse with
+    # "Not a string ... Expected to find data in codepoint grid").
+    icon_chars = [
+        "".join(chr(0xE010 + i) for i in range(6)),
+        "".join(chr(0xE010 + i) for i in range(6, 12)),
+    ]
     font = {
         "providers": [
-            {"type": "bitmap", "file": "sonion:font/logo.png", "ascent": 13, "height": LOGO_H, "chars": [["\ue000"]]},
-            {"type": "bitmap", "file": "sonion:font/divider.png", "ascent": 7, "height": DIVIDER_H, "chars": [["\ue001"]]},
+            {"type": "bitmap", "file": "sonion:font/logo.png", "ascent": 13, "height": LOGO_H, "chars": ["\ue000"]},
+            {"type": "bitmap", "file": "sonion:font/divider.png", "ascent": 7, "height": DIVIDER_H, "chars": ["\ue001"]},
             {"type": "bitmap", "file": "sonion:font/icons.png", "ascent": 7, "height": ICON_CELL_H, "chars": icon_chars},
         ]
     }
