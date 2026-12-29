@@ -1,0 +1,43 @@
+{
+  "textures": {
+    "particle": "foodpack:block/cheese_side",
+    "top": "foodpack:block/cheese_top",
+    "bottom": "foodpack:block/cheese_bottom",
+    "side": "foodpack:block/cheese_side",
+    "inside": "foodpack:block/cheese_cut"
+  },
+  "elements": [
+    {
+      "from": [
+        11,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        8,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bottom"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#inside"
+        },
+        "east": {
+          "texture": "#side"
+        }
+      }
+    }
+  ]
+}

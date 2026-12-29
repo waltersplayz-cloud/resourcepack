@@ -1,0 +1,279 @@
+# Sonion MC TAB config - neon purple/pink design.
+# Drop this file in plugins/TAB/config.yml (TAB reload/restart after).
+# The <font:sonion:ui> glyphs (logo, icons, divider) need the Tasty Treats resource pack.
+# Same keys and config-version as your original config; only visual values changed.
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Header-&-Footer
+header-footer:
+  enabled: true
+  designs:
+    default:
+      header:
+        - ""
+        - "<gradient:#B44CFF:#FF6EC7>&m                                                </gradient>"
+        - ""
+        - "<font:sonion:ui>\uE000</font>"
+        - ""
+        - ""
+        - ""
+        - "<#F4EEFF>Welcome back, <gradient:#FFD75E:#FF9A3D><bold>%player%</bold></gradient><#F4EEFF>!"
+        - ""
+        - "<font:sonion:ui>\uE014</font> <#C9B8FF>Players online: <#6FE7FF><bold>%online%</bold>    <font:sonion:ui>\uE015</font> <#C9B8FF>Staff online: <#FF9A62><bold>%staffonline%</bold>"
+        - ""
+        - "<gradient:#B44CFF:#FF6EC7>&m                                                </gradient>"
+        - ""
+      footer:
+        - ""
+        - "<gradient:#B44CFF:#FF6EC7>&m                                                </gradient>"
+        - ""
+        - "<font:sonion:ui>\uE013</font> <#C9B8FF>Balance: <#7CFFB2><bold>%ds_balance%</bold>    <font:sonion:ui>\uE017</font> <#C9B8FF>Ping: <#6FE7FF><bold>%ping%ms</bold>"
+        - "<font:sonion:ui>\uE016</font> <#C9B8FF>World: <#C9B8FF><bold>%world%</bold>    <font:sonion:ui>\uE019</font> <#9D8EC7>%time%"
+        - "<#9D8EC7>Memory: <#C9B8FF>%memory-used%<#5A4A7A>/<#C9B8FF>%memory-max% MB"
+        - ""
+        - "<gradient:#B44CFF:#FF6EC7>&m                                                </gradient>"
+        - ""
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Tablist-name-formatting
+# Note: TAB 6.3+ moved this format to groups.yml (tabprefix + customtabname). See tab/groups-snippet.yml.
+tablist-name-formatting:
+  enabled: true
+  disable-condition: "%world%=disabledworld"
+  format: "<font:sonion:ui>\uE01A</font> <#FFD75E>%group%</#FFD75E> <#5A4A7A>» <#F4EEFF>%player%</#F4EEFF>"
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Nametags
+scoreboard-teams:
+  enabled: true
+  enable-collision: true
+  invisible-nametags: false
+  sorting-types:
+    - "GROUPS:owner,admin,mod,helper,builder,vip,default"
+    - "PLACEHOLDER_A_TO_Z:%player%"
+  case-sensitive-sorting: true
+  can-see-friendly-invisibles: false
+  disable-condition: "%world%=disabledworld"
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Playerlist-Objective
+playerlist-objective:
+  enabled: true
+  value: "%ping%"
+  fancy-value: "<#6FE7FF><bold>%ping%ms</bold></#6FE7FF>"
+  title: "<gradient:#B44CFF:#FF6EC7><bold>PING</bold></gradient>"
+  render-type: INTEGER
+  disable-condition: "%world%=disabledworld"
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Belowname
+belowname-objective:
+  enabled: true
+  value: "%objective_ds_money%"
+  # Title is static (the client shows one title for everyone); the per-player rank and balance go in fancy-value.
+  title: "<font:sonion:ui>\uE01A</font>"
+  fancy-value: "<font:sonion:ui>\uE013</font> <#7CFFB2><bold>%ds_balance%</bold></#7CFFB2> <#5A4A7A>•</#5A4A7A> <font:sonion:ui>\uE011</font> <#FFD75E><bold>%rankup_rank%</bold></#FFD75E>"
+  fancy-value-default: "<#9D8EC7>NPC</#9D8EC7>"
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Spectator-fix
+prevent-spectator-effect:
+  enabled: false
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Bossbar
+bossbar:
+  enabled: false
+  toggle-command: /bossbar
+  remember-toggle-choice: false
+  hidden-by-default: false
+  bars:
+    ServerInfo:
+      style: "PROGRESS"
+      color: "%animation:barcolors%"
+      progress: "100"
+      text: ""
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Scoreboard
+scoreboard:
+  enabled: true
+  toggle-command: /sb
+  remember-toggle-choice: false
+  hidden-by-default: false
+  delay-on-join-milliseconds: 0
+  scoreboards:
+    scoreboard-1.20.3+:
+      # E000 = Sonion logo banner (128x28). The two empty lines below it are covered by the logo.
+      title: "<font:sonion:ui>\uE000</font>"
+      display-condition: "%player-version-id%>=765;%bedrock%=false"
+      lines:
+        - ""
+        - ""
+        - " <font:sonion:ui>\uE018</font> <#C9B8FF>%date%||<#FFD75E>%time%"
+        - " <font:sonion:ui>\uE010</font> <#FFFFFF><bold>%player%</bold></#FFFFFF>"
+        - ""
+        - " <font:sonion:ui>\uE011</font> <gradient:#B44CFF:#FF6EC7><bold>RANK</bold></gradient>||<#FFD75E>%rankup_rank%</#FFD75E>"
+        - " <font:sonion:ui>\uE012</font> <gradient:#B44CFF:#FF6EC7><bold>GROUP</bold></gradient>||<#FFB1E3>%group%</#FFB1E3>"
+        - " <font:sonion:ui>\uE013</font> <gradient:#B44CFF:#FF6EC7><bold>BALANCE</bold></gradient>||<#7CFFB2>%ds_balance%</#7CFFB2>"
+        - " <font:sonion:ui>\uE014</font> <gradient:#B44CFF:#FF6EC7><bold>ONLINE</bold></gradient>||<#6FE7FF>%online%</#6FE7FF>"
+        - " <font:sonion:ui>\uE015</font> <gradient:#B44CFF:#FF6EC7><bold>STAFF</bold></gradient>||<#FF9A62>%staffonline%</#FF9A62>"
+        - " <font:sonion:ui>\uE016</font> <gradient:#B44CFF:#FF6EC7><bold>WORLD</bold></gradient>||<#5BD68A>%world%</#5BD68A>"
+        - " <font:sonion:ui>\uE017</font> <gradient:#B44CFF:#FF6EC7><bold>PING</bold></gradient>||<#7FA8FF>%ping%ms</#7FA8FF>"
+        - "<font:sonion:ui>\uE001</font>"
+        - " <font:sonion:ui>\uE01B</font> <#FF8AD8>Thanks for playing!</#FF8AD8>"
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Layout
+layout:
+  enabled: false
+  direction: COLUMNS
+  default-skin: "mineskin:37e93c8e12cd426cb28fce31969e0674"
+  enable-remaining-players-text: true
+  remaining-players-text: "... and %s more"
+  empty-slot-ping-value: 1000
+  layouts:
+    default:
+      slot-count: 80
+      fixed-slots:
+        - "1|&3Website&f:"
+        - "2|&bmyserver.net"
+        - "3|&8&m                       "
+        - "4|&3Name&f:"
+        - "5|&b%player%"
+        - "7|&3Rank&f:"
+        - "8|Rank: %group%"
+        - "10|&3World&f:"
+        - "11|&b%world%"
+        - "13|&3Time&f:"
+        - "14|&b%time%"
+        - "21|&3Teamspeak&f:"
+        - "22|&bts.myserver.net"
+        - "23|&8&m                       "
+        - "41|&3Store&f:"
+        - "42|&bshop.myserver.net"
+        - "43|&8&m                       "
+      groups:
+        staff:
+          display-condition: "permission:tab.staff"
+          slots:
+            - "24-40"
+        players:
+          slots:
+            - "44-80"
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Ping-Spoof
+ping-spoof:
+  enabled: false
+  value: 0
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Global-playerlist
+global-playerlist:
+  enabled: false
+  display-others-as-spectators: false
+  display-vanished-players-as-spectators: true
+  isolate-unlisted-servers: false
+  update-latency: false
+  spy-servers:
+    - spyserver1
+    - spyserver2
+  server-groups:
+    lobbies:
+      - lobby1
+      - lobby2
+    group2:
+      - server1
+      - server2
+
+placeholders:
+  date-format: "dd/MM/yyyy"
+  time-format: "HH:mm"
+  time-offset: 0
+  register-tab-expansion: false
+  locale: en-US
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Placeholder-output-replacements
+placeholder-output-replacements:
+  "%essentials_vanished%":
+    "yes": " <#9D8EC7>» Vanished"
+    "no": ""
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Conditional-placeholders
+conditions:
+  nick:
+    conditions:
+      - "%player%=%essentials_nickname%"
+    true: "%player%"
+    false: "~%essentials_nickname%"
+
+placeholder-refresh-intervals:
+  default-refresh-interval: 500
+  "%server_uptime%": 1000
+  "%server_tps_1_colored%": 1000
+  "%server_unique_joins%": 5000
+  "%player_health%": 200
+  "%player_ping%": 1000
+  "%vault_prefix%": 1000
+  "%rel_factionsuuid_relation_color%": 1000
+
+assign-groups-by-permissions: false
+
+primary-group-finding-list:
+  - Owner
+  - Admin
+  - Mod
+  - Helper
+  - default
+
+permission-refresh-interval: 1000
+
+debug: false
+
+# https://github.com/NEZNAMY/TAB/wiki/MySQL
+mysql:
+  enabled: false
+  host: 127.0.0.1
+  port: 3306
+  database: tab
+  username: user
+  password: password
+  useSSL: true
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Multi-server-support
+proxy-support:
+  enabled: true
+  channel-name-suffix: "custom"
+  type: PLUGIN
+  plugin:
+    name: RedisBungee
+  redis:
+    url: "redis://:password@localhost:6379/0"
+  rabbitmq:
+    exchange: "plugin"
+    url: "amqp://guest:guest@localhost:5672/%2F"
+
+components:
+  minimessage-support: true
+  disable-shadow-for-heads: true
+
+# Internal value, do not change this
+config-version: 7
+
+########################################################################
+# BUKKIT ONLY - THE FOLLOWING SECTION IS ONLY FOR BACKEND INSTALLATION #
+########################################################################
+
+# https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Per-world-playerlist
+per-world-playerlist:
+  enabled: false
+  allow-bypass-permission: false
+  ignore-effect-in-worlds:
+    - ignoredworld
+    - build
+  shared-playerlist-world-groups:
+    lobby:
+      - lobby1
+      - lobby2
+    minigames:
+      - paintball
+      - bedwars
+
+compensate-for-packetevents-bug: false
+
+#####################################################################
+# PROXY ONLY - THE FOLLOWING SECTION IS ONLY FOR PROXY INSTALLATION #
+#####################################################################
+
+use-bukkit-permissions-manager: false
+use-online-uuid-in-tablist: true

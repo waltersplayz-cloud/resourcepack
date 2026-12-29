@@ -1,7 +1,9 @@
 package com.waltersplayz.tastytreats;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -42,6 +44,12 @@ class FoodTypeTest {
         assertTrue(FoodType.byId(null).isEmpty());
         assertTrue(FoodType.byId("  ").isEmpty());
         assertEquals(5, FoodType.values().length);
+    }
+
+    @Test
+    void blockOfCheeseSliceCountMatchesLore() {
+        assertTrue(plainLines(FoodType.BLOCK_OF_CHEESE.loreLines()).contains("Each slice (7 per block):"));
+        assertEquals(7, CheeseBlockService.SLICES);
     }
 
     @Test
@@ -87,10 +95,36 @@ class FoodTypeTest {
         assertTrue(FoodType.MOZZARELLA_STICKS.summary().contains("+20% speed, +4 max health"));
 
         String blockLore = plainLines(FoodType.BLOCK_OF_CHEESE.loreLines());
+        assertTrue(blockLore.contains("Place it, then eat it slice by slice like cake."));
+        assertTrue(blockLore.contains("Each slice (7 per block):"));
         assertTrue(blockLore.contains("-40% Movement Speed"));
         assertTrue(blockLore.contains("+12 Max Health (6 hearts)"));
         assertTrue(blockLore.contains("Duration: 3:00"));
         assertTrue(FoodType.BLOCK_OF_CHEESE.summary().contains("-40% speed, +12 max health"));
+
+        // The Block of Cheese is placed and eaten in slices: its values are per slice.
+        assertTrue(FoodType.BLOCK_OF_CHEESE.placeable());
+        for (FoodType type : FoodType.values()) {
+            if (type != FoodType.BLOCK_OF_CHEESE) {
+                assertFalse(type.placeable(), type.id() + " must stay a directly edible food");
+            }
+        }
+        assertEquals(2, FoodType.BLOCK_OF_CHEESE.nutrition());
+        assertEquals(2.0F, FoodType.BLOCK_OF_CHEESE.saturation(), 1.0e-6F);
+    }
+
+    @Test
+    void placedCheeseBlockModelsCoverSevenBites() {
+        assertEquals(7, CheeseBlockService.SLICES);
+        assertEquals(0.875F, CheeseBlockService.HITBOX_WIDTH, 1.0e-6F);
+        assertEquals(0.5F, CheeseBlockService.HITBOX_HEIGHT, 1.0e-6F);
+        for (int bites = 0; bites < CheeseBlockService.SLICES; bites++) {
+            Key expected = Key.key("foodpack", "cheese/bites_" + bites);
+            assertEquals(expected, CheeseBlockService.modelForBites(bites));
+            assertEquals("foodpack:cheese/bites_" + bites, CheeseBlockService.modelForBites(bites).toString());
+        }
+        assertThrows(IllegalArgumentException.class, () -> CheeseBlockService.modelForBites(-1));
+        assertThrows(IllegalArgumentException.class, () -> CheeseBlockService.modelForBites(7));
     }
 
     @Test

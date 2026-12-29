@@ -1,28 +1,119 @@
 # Tasty Treats — Minecraft Java 26.2 (Paper)
 
-Custom foods and the best armor set for a **Paper 26.2** server: **Burger**, **Orange Juice**, **Grilled Cheese**, **Mozzarella Sticks**, **Block of Cheese**, and **Cheese Armor** (helmet, chestplate, leggings, boots). Each food has its own 32×32 pixel-art model, a proper item name, tooltip lore, food values, and a 3-minute effect. Cheese Armor has four item sprites, a custom worn cheese texture, maximum armor stats, and a full-set bonus.
+Custom foods and the best armor set for a **Paper 26.2** server: **Burger**, **Orange Juice**, **Grilled Cheese**, **Mozzarella Sticks**, **Block of Cheese**, and **Cheese Armor** (helmet, chestplate, leggings, boots). Each food has its own 32×32 pixel-art item model, a proper item name, tooltip lore, and a 3-minute effect. **Block of Cheese is placeable:** place it like cake, then eat it one slice at a time (7 slices), with a 3D cheese block model that gets smaller with every slice. Cheese Armor has four item sprites, a custom worn cheese texture, maximum armor stats, and a full-set bonus.
 
 Every food and every armor piece has a **crafting recipe**, and **`/customfoods` opens a custom chest menu** with all nine items, their recipes, and one-click giving.
+
+The same resource pack and TAB config also give the server a **Sonion MC** look: a logo-banner sidebar with custom icons, a themed tab list, header and footer, and a purple/pink hotbar HUD. See [Sonion MC sidebar, tab list and hotbar](#sonion-mc-sidebar-tab-list-and-hotbar).
 
 ![Tasty Treats preview](docs/preview.png)
 
 ## Download
 
-> **You need BOTH files for the full experience.** The resource pack draws the five foods and the four Cheese Armor pieces, including the worn armor texture. The Paper 26.2 plugin makes them custom edible items and armor with names, lore, 3-minute effects, armor stats, and the set bonus. The plugin uses the Paper API and does **not** run on plain Spigot or Bukkit.
+> **You need BOTH files for the full experience.** The resource pack draws the five foods, the placed cheese block in its 7 bite stages, and the four Cheese Armor pieces, including the worn armor texture. It also adds the Sonion MC sidebar font and hotbar HUD sprites. The Paper 26.2 plugin makes them custom foods, a placeable cake-like cheese block, and armor with names, lore, 3-minute effects, armor stats, and the set bonus. The plugin uses the Paper API and does **not** run on plain Spigot or Bukkit.
 
 | File | Direct download | SHA-1 |
 | --- | --- | --- |
-| Resource pack (ZIP) | **[Download TastyTreats-ResourcePack-26.2.zip](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-ResourcePack-26.2.zip)** | `9de9944e6077124099d97ad5c358165d4aa71d28` |
-| Paper plugin (JAR) | **[Download TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)** | `dadd8935bbb076f8567ed0bc5dfc09152976c96e` |
+| Resource pack (ZIP) | **[Download TastyTreats-ResourcePack-26.2.zip](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-ResourcePack-26.2.zip)** | `ce1f122c2f76781931cab33f3dbf74774ea8443b` |
+| Paper plugin (JAR) | **[Download TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)** | `ca63796e265328380c6b6d3f74c328f102edef8e` |
 
 These links open the file directly, so the browser downloads it. You can also open the [repository home page](https://github.com/waltersplayz-cloud/resourcepack) and use the files in [`dist/`](dist/).
 
 - Resource pack package format: **88** (Minecraft Java **26.2** only)
-- Plugin API version: **26.2** (Paper 26.2, Java 25), plugin version **1.2.0**
+- Plugin API version: **26.2** (Paper 26.2, Java 25), plugin version **1.3.0**
+- Sonion UI files: [`tab/config.yml`](tab/config.yml) (TAB config, config-version 7) and [`tab/groups-snippet.yml`](tab/groups-snippet.yml) (TAB 6.3+ tab list name snippet)
+
+## Sonion MC sidebar, tab list and hotbar
+
+This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same purple/pink palette as your header. The pack carries the `sonion:ui` font (a 128×28 logo banner, a divider and 12 row icons) plus themed hotbar HUD sprites. `tab/config.yml` is a drop-in replacement for your TAB config with the same keys and `config-version: 7`.
+
+![Sonion MC sidebar mock-up](docs/sonion_scoreboard_preview.png)
+
+*Mock-up of the TAB sidebar drawn with the pack's real glyphs. It is not a screenshot.*
+
+![Sonion MC hotbar mock-up](docs/sonion_hotbar_preview.png)
+
+*Mock-up of the hotbar HUD drawn with the pack's real HUD sprites and the 9 Tasty Treats item sprites. It is not a screenshot.*
+
+### What changed in the TAB config
+
+| Part | New look |
+| --- | --- |
+| Sidebar (`scoreboard-1.20.3+`) | 14 lines: logo banner as the title (covered by the two empty lines under it), date + time row, player row, 7 stat rows (`RANK`, `GROUP`, `BALANCE`, `ONLINE`, `STAFF`, `WORLD`, `PING`) with a colored bar + icon and right-aligned colored values, a gradient divider, and a `Thanks for playing!` footer. |
+| Tab header | Divider, logo banner, `Welcome back, <player>!`, and one line with the online and staff counts and their icons. |
+| Tab footer | Divider, balance + ping line, world + time line, memory line, divider. |
+| Tab list names | Star icon + gold `%group%` + `»` + white `%player%` (uses `tablist-name-formatting.format`; see the TAB 6.3+ note below). |
+| Player list ping column | Gradient `PING` label; each player's value is bold cyan `%ping%ms` (1.20.3+ `fancy-value`). |
+| Belowname | `<coin> %ds_balance% • <trophy> %rankup_rank%` per player, followed by a static gold star title. |
+| Vanished marker | `<#9D8EC7>» Vanished`. |
+
+- Only visual values changed. Every other setting from your config is kept, including `mysql`, `proxy-support`, `layout`, `conditions`, `placeholder-refresh-intervals`, `primary-group-finding-list`, `display-condition` and `config-version: 7`.
+- Placeholders used are only TAB built-ins and ones your config already used: `%date%` and `%time%` are TAB built-ins (your config already sets their formats; now they are also shown), and the rest were already in your lines: `%player%`, `%online%`, `%staffonline%`, `%rankup_rank%`, `%group%`, `%ds_balance%`, `%world%`, `%ping%`, `%memory-used%`, `%memory-max%`. No new plugins or expansions are needed. If `%ds_balance%` showed `$inf` before, it still needs the same placeholder expansion check as before (for example `/papi parse me %ds_balance%`).
+- `placeholders.time-format` is now `"HH:mm"` (for example `14:32`) and `placeholders.date-format` is `"dd/MM/yyyy"` (for example `29/12/2026`), so the sidebar row stays compact. Change them back if you want the old formats.
+- Right-aligned stat values use the 1.20.3+ `||` number format, which matches your existing `%player-version-id%>=765;%bedrock%=false` display condition. With normal sample values every sidebar row measures 127 px or less, so the sidebar keeps the 129 px logo width.
+- The belowname title is now a static star icon. The client shows one belowname title for all players, so TAB warns if a per-player placeholder is in the title; `%ds_balance%` and `%rankup_rank%` are both in `fancy-value`, which is resolved per player.
+- Change any color, label, icon or line in `tab/config.yml` freely. The icon glyphs are listed below.
+
+### Sonion font glyphs (`sonion:ui`)
+
+| Glyph | Character | Size | Used for |
+| --- | --- | --- | --- |
+| Logo banner | `\uE000` | 128×28 | Sidebar title, tab header |
+| Divider | `\uE001` | 128×7 | Sidebar divider |
+| Player | `\uE010` | 13×9 | Sidebar player row |
+| Trophy (rank) | `\uE011` | 13×9 | RANK row, belowname |
+| Shield (group) | `\uE012` | 13×9 | GROUP row |
+| Coins (balance) | `\uE013` | 13×9 | BALANCE row, tab footer, belowname |
+| Globe (online) | `\uE014` | 13×9 | ONLINE row, tab header |
+| Crown (staff) | `\uE015` | 13×9 | STAFF row, tab header |
+| Grass block (world) | `\uE016` | 13×9 | WORLD row, tab footer |
+| Signal bars (ping) | `\uE017` | 13×9 | PING row, tab footer |
+| Calendar | `\uE018` | 13×9 | Sidebar date row |
+| Clock | `\uE019` | 13×9 | Tab footer time |
+| Star | `\uE01A` | 13×9 | Tab list names, belowname title |
+| Heart | `\uE01B` | 13×9 | Sidebar footer |
+
+Each 13×9 icon cell has a 2 px colored bar, a gap and a 9×9 icon, like the colored bars in your FLORA reference. In the config they are written as YAML escapes such as `"<font:sonion:ui>\uE011</font>"`. The font is defined in `resourcepack/assets/sonion/font/ui.json` and uses textures under `resourcepack/assets/sonion/textures/font/`.
+
+### Hotbar HUD sprites
+
+The pack overrides these vanilla 26.2 sprites under `assets/minecraft/textures/gui/sprites/hud/`:
+
+| Sprite | Size | New look |
+| --- | --- | --- |
+| `hotbar.png` | 182×22 | 9 dark purple slots in a purple-to-pink gradient frame with gold rivets between slots; slot cells and item positions match vanilla pixel for pixel. |
+| `hotbar_selection.png` | 24×23 | Gold and purple/pink glowing frame with white corner gems and a white jewel on top; the 16×16 item window stays transparent. |
+| `hotbar_offhand_left.png`, `hotbar_offhand_right.png` | 29×24 | Matching gold and gradient offhand frames. |
+| `experience_bar_background.png` | 182×5 | Dark purple track. |
+| `experience_bar_progress.png` | 182×5 | Purple-to-pink gradient fill. |
+| `hotbar_attack_indicator_background.png` | 18×18 | Dark purple sword outline. |
+| `hotbar_attack_indicator_progress.png` | 18×18 | Gold-to-pink sword fill. |
+
+### Install the Sonion UI
+
+1. Update the resource pack from the download above (same file name, new SHA-1). Enable it in game and put it above other packs that change the hotbar or add fonts.
+2. Replace `plugins/TAB/config.yml` with [`tab/config.yml`](tab/config.yml). Keep a backup of your old file.
+3. Run `/tab reload` in game or restart the server. If TAB converts the file from config version 7 to 8, that is expected.
+4. **TAB 6.3+ tab list names:** TAB 6.3 removed `format` from `tablist-name-formatting` and moved tab list names to `groups.yml`. If your TAB runs 6.3+ (its config is converted to version 8 on start), merge the three `_DEFAULT_` keys from [`tab/groups-snippet.yml`](tab/groups-snippet.yml) into your `plugins/TAB/groups.yml` (`tabprefix`, `customtabname`, `tabsuffix`) and run `/tab reload`. Until you merge it, your existing group prefixes still show. The snippet sets `tabsuffix` to empty: if your `groups.yml` adds a LuckPerms suffix in the tab list and you want to keep it, put it back in `tabsuffix` after merging. If individual group sections in your `groups.yml` (for example `owner:` or `default:`) set `tabprefix`, `customtabname` or `tabsuffix`, those values override `_DEFAULT_`; update or remove those keys in the group sections so the star + group style applies to those groups too. On older TAB versions the `format` line in `tab/config.yml` is used instead.
+
+- **The resource pack is required** for the logo, icons, divider and the custom hotbar. Without it, the private-use glyphs show as empty boxes in the sidebar, header/footer and tab list, and the hotbar stays vanilla. Foods, armor, the menu and placed cheese work without it as before.
+- The glyphs use the Unicode private use area (`U+E000`–`U+E01B`) and the custom font `sonion:ui`. They only render inside `<font:sonion:ui>…</font>` with the pack enabled. Normal chat, signs and anvils do not use them.
+- The hotbar HUD sprites apply to every world that uses the pack: new hotbar, selection frame, offhand frames, XP bar and Hotbar attack indicator. Hearts, hunger, armor, air bubbles and the crosshair stay vanilla. The crosshair-style attack indicator (`crosshair_attack_indicator_*`, shown when a player sets Attack Indicator to Crosshair) is not changed and stays vanilla.
+- **Players without the resource pack see empty boxes** where the logo and icons are. The scoreboard is skipped for Bedrock players by your `%bedrock%=false` condition, but the header, footer, tab list name, player list ping label and belowname still contain the icon glyphs for every player, and Bedrock clients do not load the Java pack. If you want clean text there for packless or Bedrock players, remove the `<font:sonion:ui>…</font>` icon tags in those places.
+- The pack does not change the sidebar background box itself: in 26.2 the client draws that translucent box (title strip on top at 40% black, body at 30%). The custom look comes from the logo banner, divider, colored row bars, icons and right-aligned values.
+- The logo is drawn on the sidebar title line. It rises 5 px above the title strip (6 px above the title text line) and covers the first two lines of the sidebar, which is why lines 1–2 of the sidebar are `""`. Keep two empty lines under the title if you edit the sidebar, and keep the title as the only content on its line.
+
+### What was checked for the Sonion UI
+
+- `tab/config.yml` loads as valid YAML in Python PyYAML and SnakeYAML (the loader TAB uses). All 56 MiniMessage parse checks (every header, footer, tab list, player list, belowname, scoreboard title and both halves of each `||` line) pass with Adventure MiniMessage 5.2.0 from the Paper 26.2 server libraries, and the `<font:sonion:ui>` style comes out as `"font":"sonion:ui"` in the serialized components.
+- **Live TAB 6.3.0 test on Paper 26.2 build 135 with a 26.2 bot connection:** TAB enabled (with the NMS implementation `paper_26_2`), converted config version 7 → 8, and sent the configured objects. The captured packets contained the sidebar objective title `{"font":"sonion:ui","text":"\uE000"}`, 14 sidebar lines, the right-aligned `14:32` time in a number format, the header with the logo glyph and online/staff icons, the footer with coin/ping/world/clock icons, the player list entry with the star glyph + group + player name from the `groups.yml` snippet, and the belowname objective with the star icon title and coin/trophy number format. On that test server the placeholder-dependent values (`%ds_balance%`, `%rankup_rank%`, `%objective_ds_money%`) stayed literal and TAB logged a placeholder warning for `%objective_ds_money%`, because PlaceholderAPI and the economy/rankup expansions are not installed there. Values your server already resolves were sent correctly (`%player%`, `%online%`, `%staffonline%`, `%ping%`, `%world%`, `%time%`, `%memory-used%`). TAB 6.3.0 printed two harmless conversion warnings for the newer belowname keys your v7 file does not have (`disable-condition`, `view-distance`), and one warning that `tablist-name-formatting.format` is unknown in version 8 (the key is still used by TAB versions on config-version 7; use the groups snippet on 6.3+).
+- Glyph metrics were taken from the vanilla 26.2 bitmap font code and textures: the logo uses `ascent: 13, height: 28`, the divider uses `ascent: 7, height: 7`, and the 13×9 icons use `ascent: 7, height: 9`. Line widths were measured with the vanilla 26.2 `ascii.png` advances: the logo is 129 px, the divider is 127 px, and with sample values every sidebar row is 127 px or less, so the sidebar stays 129 px wide.
+- HUD sprite sizes match the vanilla 26.2 sprites exactly (182×22 hotbar; 24×23 selection; 29×24 offhand; 182×5 XP bar; 18×18 attack indicator). The hotbar slot cells (20 px wide, x = 1 + 20·slot, rows 1–20 inside the 182×22 bar), item windows (16×16 at the same offsets), selection item window (16×16 at the same offset) and offhand frame bounds were copied from the vanilla texture layout, so items, selection and offhand align as in vanilla. The pack ZIP contains the new files and every JSON file in it is valid.
+- **Not checked in a graphical client.** The mock-ups above use the real logo, icon, divider, hotbar and item sprites, but their text is rendered with VT323 instead of Minecraft's font, and the logo-overlap spacing was calculated from the client code. The actual in-game look of the sidebar, header/footer, tab list icons, hotbar, selection glow, XP bar and attack indicator was not viewed in a normal game client. The bot connection used a Mineflayer client.
 
 ## What each food does
 
-All effects last **3:00**. Every food can be eaten even when you are full, and every stack holds **16** items.
+All effects last **3:00**. Every stack holds **16** items. Burger, Orange Juice, Grilled Cheese, and Mozzarella Sticks are eaten (or drunk) from the hand. **Block of Cheese is placed in the world and eaten in 7 slices, like cake.** Slices can be eaten even when you are full, like every other Tasty Treats food.
 
 | Food | How to use it | Effect for 3 minutes | Hunger restored |
 | --- | --- | --- | --- |
@@ -30,7 +121,7 @@ All effects last **3:00**. Every food can be eaten even when you are full, and e
 | **Orange Juice** | Drink (1.6 s) | **-30% size**, **+35% movement speed** | 4 |
 | **Grilled Cheese** | Eat (2.0 s) | **-35% movement speed**, **Regeneration I** | 8 |
 | **Mozzarella Sticks** | Eat (1.2 s) | **+20% movement speed**, **+4 max health (2 extra hearts)** | 6 |
-| **Block of Cheese** | Eat (2.2 s) | **-40% movement speed**, **+12 max health (6 extra hearts)** | 12 |
+| **Block of Cheese** | Place, then right-click for 1 of 7 slices | Per slice: **-40% movement speed**, **+12 max health (6 extra hearts)** | 2 per slice (+2.0 saturation per slice) |
 
 Rules:
 
@@ -47,7 +138,30 @@ The in-game lore matches these numbers:
 - Orange Juice: `-30% Size`, `+35% Movement Speed`, `Duration: 3:00`
 - Grilled Cheese: `-35% Movement Speed`, `Regeneration I`, `Duration: 3:00`
 - Mozzarella Sticks: `+20% Movement Speed`, `+4 Max Health (2 hearts)`, `Duration: 3:00`
-- Block of Cheese: `-40% Movement Speed`, `+12 Max Health (6 hearts)`, `Duration: 3:00`
+- Block of Cheese: `A whole block of cheese. Place it, then eat it slice by slice like cake.` (italic flavor line), `Each slice (7 per block):`, `-40% Movement Speed`, `+12 Max Health (6 hearts)`, `Duration: 3:00`
+
+### Placeable Block of Cheese (7 slices, like cake)
+
+Block of Cheese is a placeable food. You cannot eat it from your hand: the item has no food or consumable component.
+
+1. **Place it:** hold a Block of Cheese in your main hand and right-click the **top face** of a solid block. The cheese goes into the air cell above it. Survival and Creative only; Survival uses 1 item. You hear a squishy slime-block place sound.
+2. **Eat a slice:** right-click the placed cheese with anything (or nothing) in your main hand. Off-hand right-click does nothing. Each slice:
+   - restores **2 hunger** and **2.0 saturation** (saturation never goes above your food level),
+   - applies or refreshes the **Block of Cheese effect for 3:00** (-40% movement speed, +12 max health / 6 extra hearts), even when you are full,
+   - shows `Block of Cheese: N slices left` (or `1 slice left`) on the action bar,
+   - plays an eat sound and drops cheese crumbs.
+3. **Watch it shrink:** the placed block is a 3D model, 14×8×14 pixels. Every slice removes 2 pixels from one side. The 7 stages use the models `foodpack:cheese/bites_0` (whole) to `foodpack:cheese/bites_6` (one slice left).
+4. **Finish it:** the seventh slice removes the block, shows `Block of Cheese eaten!`, and drops nothing.
+5. **Break it:** left-click (attack) the placed cheese. An untouched block (0 slices eaten) drops **1 Block of Cheese** item (Survival only). A partly eaten block drops **nothing**, like a partly eaten cake.
+
+Rules:
+
+- The placed cheese is not a real block. It is an **ItemDisplay** (the cheese model) plus an **Interaction** entity (the click area) in an air cell. It does not block movement or building, and both entities are saved with the world.
+- A block cannot be placed into the cheese cell while cheese is there.
+- The cheese breaks (dropping the item only if untouched) when its support block is broken or moved by a piston, when a block or piston head is pushed into its cell, when an explosion destroys its support block or its cell, or when liquid flows into the cell.
+- Only a genuine plugin Block of Cheese places cheese. A plain cookie or a visuals-only cookie with `custom_model_data=block_of_cheese` does nothing.
+- Any player can take a slice from the same placed cheese. The effect rules above apply to each slice: one food effect at a time, the same food refreshes the timer, and the timer survives logout and restart.
+- **The resource pack is required for the placed model.** Without it the placed block does not show the cheese model, though eating and breaking still work.
 
 ## Cheese Armor — the best armor in the world
 
@@ -89,14 +203,14 @@ Every custom item has a crafting recipe. The recipes work in the 2×2 inventory 
 | **Cheese Leggings** | Shapeless | 1 Diamond Leggings + 3 Block of Cheese | 1 |
 | **Cheese Boots** | Shapeless | 1 Diamond Boots + 2 Block of Cheese | 1 |
 
-- **Block of Cheese** is the base of the cheese recipes. Craft it first from honeycomb and sugar, or take it from the menu.
+- **Block of Cheese** is the base of the cheese recipes. Craft it first from honeycomb and sugar, or take it from the menu. The crafted item is the placeable Block of Cheese: place it and eat it in slices.
 - For **Block of Cheese**, the three honeycomb and the sugar fill a 2×2 square, with the sugar in the bottom-right corner of that square (`HH` on top, `HS` below).
 - For **Burger**, put the bread above and below the cooked beef in a vertical column.
 - Wherever a recipe lists **Block of Cheese**, it accepts only a genuine Block of Cheese made by the plugin. A plain cookie or a different custom food cannot stand in for it. All other ingredients are normal vanilla items.
 - Shaped recipes can sit anywhere in a crafting table grid.
 - The recipe ids are `tastytreats:<item id>`: `block_of_cheese`, `burger`, `orange_juice`, `grilled_cheese`, `mozzarella_sticks`, `cheese_helmet`, `cheese_chestplate`, `cheese_leggings`, `cheese_boots`.
 - The recipes are added when the plugin starts and removed when the plugin stops. On startup the plugin replaces any recipe that already uses one of its ids. If a recipe cannot be registered, the server log shows a warning.
-- The resource pack is not needed to craft. It is needed only for the custom item models (and the menu frame).
+- The resource pack is not needed to craft. It is needed only for the custom item models, the menu frame, the Sonion sidebar/tab-list glyphs and the hotbar HUD.
 
 ## Menu GUI
 
@@ -109,7 +223,7 @@ Run **`/customfoods`** in game to open the Tasty Treats menu. `/customfoods menu
 - The menu is a 54-slot chest with a gold title (`★ TASTY TREATS ★ | Menu`), a gold rind border, a dark cheese-board background, and two gold sparkle accents. The frame and background use custom tiles from the resource pack. Without the resource pack, those slots show paper.
 - The five foods sit in the second row, in this order: Burger, Orange Juice, Grilled Cheese, Mozzarella Sticks, Block of Cheese. The four Cheese Armor pieces sit in the fourth row (slots 28, 30, 32, and 34), two rows below the foods: helmet, chestplate, leggings, boots. Two gold sparkle accents sit in the fourth column, one between the two groups of items and one below the armor row.
 - Each item shows its normal name, lore, and stats, plus its crafting recipe (`Craft: ...`) and how to take it.
-- **Food:** click or right-click to take a stack of **16**. **Shift-click** to take **1**.
+- **Food:** click or right-click to take a stack of **16**. **Shift-click** to take **1**. The Block of Cheese button gives the placeable item, the same one you craft.
 - **Armor:** click to take **1** piece.
 - The menu is read-only. You cannot move items into or out of its slots, and your own inventory is locked while the menu is open.
 - Taking an item needs the `tastytreats.give` permission (OP by default). Without it, nothing is given and you see a red message.
@@ -130,7 +244,7 @@ Requirements:
 
 1. Download **[TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)**.
 2. Put it in your server's `plugins/` folder.
-3. Restart the server. Check the console for: `TastyTreats enabled: 5 custom foods, Cheese Armor, crafting recipes, /customfoods menu, 3-minute effects, Paper 26.2.`
+3. Restart the server. Check the console for: `TastyTreats enabled: 5 custom foods, Cheese Armor, crafting recipes, /customfoods menu, placeable cheese block, 3-minute effects, Paper 26.2.`
 
 ### 2. Install the resource pack
 
@@ -148,7 +262,7 @@ Add these two lines to `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/waltersplayz-cloud/resourcepack/main/dist/TastyTreats-ResourcePack-26.2.zip
-resource-pack-sha1=9de9944e6077124099d97ad5c358165d4aa71d28
+resource-pack-sha1=ce1f122c2f76781931cab33f3dbf74774ea8443b
 ```
 
 Restart the server. Players get a resource pack prompt when they join. Add `require-resource-pack=true` only if you want to force the pack. If GitHub is slow or blocked for your players, upload the same ZIP to your own web host and change the URL.
@@ -177,8 +291,8 @@ Examples:
 - Foods: `burger`, `orange_juice`, `grilled_cheese`, `mozzarella_sticks`, `block_of_cheese`.
 - Food amount: `1` to `64`. Larger amounts are split into stacks of 16. Leftovers drop at the player's feet if their inventory is full.
 - Armor: leave out the piece (or use `set` / `all`) to give all four pieces. Use `helmet`, `chestplate`, `leggings`, or `boots` to give one piece. Full ids such as `cheese_helmet` also work.
-- Hold right-click for 1.2–2.2 seconds to eat or drink a food. Right-click armor or drag it onto an armor slot to wear it.
-- `/customfoods list` shows all five foods and every armor piece with its stats, and mentions the crafting recipes.
+- Hold right-click for 1.2–2.2 seconds to eat or drink Burger, Orange Juice, Grilled Cheese, or Mozzarella Sticks. Block of Cheese is placeable: right-click the top of a solid block to place it, then right-click the placed cheese to eat a slice (see [Placeable Block of Cheese](#placeable-block-of-cheese-7-slices-like-cake)). Right-click armor or drag it onto an armor slot to wear it.
+- `/customfoods list` shows all five foods and every armor piece with its stats, mentions the crafting recipes, and adds a line that Block of Cheese is placeable and eaten in 7 slices.
 - Command aliases: `/food`, `/cfood`, and `/treats`.
 - From the server console, leave out the leading `/`. The console can use `list`, `give`, and `armor`, but cannot open the menu.
 
@@ -200,10 +314,25 @@ Examples:
   - `minecraft:custom_model_data={strings:["burger"]}` (or the matching food id) for the model,
   - `minecraft:custom_data={PublicBukkitValues:{"tastytreats:food":"burger"}}` as the required marker (Paper's persistent data container),
   - a non-italic custom name and lore,
-  - custom `minecraft:food`, `minecraft:consumable`, and `max_stack_size=16` components.
+  - `max_stack_size=16`, plus a custom `minecraft:food` and `minecraft:consumable` component for the four hand-held foods. Block of Cheese has **no** food or consumable component, so it cannot be eaten from the hand; it is placeable instead.
 - When the plugin checks a cookie, it requires **both** `minecraft:cookie` and the `tastytreats:food` custom data marker. A cookie with only `custom_model_data` shows the custom model, but it has no plugin name or lore and gives no 3-minute effect.
-- When a player finishes eating an item with the marker, the plugin applies the timed attribute modifiers and, for Grilled Cheese, Regeneration I.
+- When a player finishes eating a hand-held food with the marker, the plugin applies the timed attribute modifiers and, for Grilled Cheese, Regeneration I. For Block of Cheese, each slice of a placed block applies the effect (see below).
 - Player effects use transient attribute modifiers and are saved as a food id and end time in the player's persistent data. Extra current health from Burger, Mozzarella Sticks, or Block of Cheese is saved for the next login.
+
+### Placeable Block of Cheese
+
+- Without mods or a new block type, a placed cheese block is a pair of entities in the air cell above a solid block; the block cell itself stays air.
+  - **Interaction** entity: hitbox width `0.875`, height `0.5`, at the block centre (feet level), responsive, silent, no gravity, persistent. This is the click area, about the size of a cake.
+  - **ItemDisplay** entity: at the block centre, half a block higher (y + 0.5), billboard `FIXED`, item display transform `NONE`, silent, no gravity, persistent. It holds a `minecraft:paper` item with `minecraft:item_model=foodpack:cheese/bites_<n>`, where `n` is 0 (whole block) to 6 (one slice left).
+- Both entities carry the persistent data marker `tastytreats:cheese_block = "block_of_cheese"`. The Interaction also stores `tastytreats:cheese_display` (UUID string of the display) and `tastytreats:cheese_bites` (integer 0–6). Unmarked interactions and displays are ignored, so only cheese made by the plugin can be eaten or broken. If the display is removed by something else, the next slice respawns it at the current bite stage.
+- The resource pack adds:
+  - `assets/foodpack/items/cheese/bites_0.json` to `bites_6.json`: item definitions that point to `foodpack:block/cheese/bites_<n>`,
+  - `assets/foodpack/models/block/cheese/bites_0.json` to `bites_6.json`: each is one block element that is 8 pixels tall and starts 2 pixels further in from one side per bite (14, 12, 10, 8, 6, 4, 2 pixels wide),
+  - `assets/foodpack/textures/block/cheese_top.png`, `cheese_side.png`, `cheese_cut.png`, and `cheese_bottom.png`: 32×32 RGBA textures (cheese top with holes and sheen, side with lower rind, pale cut face, darker bottom).
+- **Placement:** right-clicking the top face of a solid block with a genuine Block of Cheese in the main hand (Survival or Creative) places cheese in the air cell above, if the cell is air, above a solid block, and has no cheese yet. Survival consumes 1 item. A slime-block place sound plays. Adventure and Spectator cannot place.
+- **Eating:** right-clicking the marked Interaction (`PlayerInteractAtEntityEvent`, main hand) cancels the normal interaction and eats one slice: `cheese_bites` goes up by 1, the display item changes to the next `bites_<n>` model, hunger +2 and saturation +2.0 are set (clamped to 20 and to the food level) and sent to the client, the Block of Cheese effect is applied or refreshed, the action bar shows `Block of Cheese: N slices left` (or `Block of Cheese eaten!` on the last slice), and an eat sound plus sponge-coloured block-crumble particles play. The seventh slice removes both entities and drops nothing. Slices can be eaten at any hunger level (also at full hunger) and by any player, including in Creative.
+- **Breaking:** left-clicking (attacking) the Interaction cancels the attack and breaks the cheese. An untouched block (0 bites) drops 1 genuine Block of Cheese item in Survival (no drop in Creative); a partly eaten block drops nothing, like cake. Breaking plays a slime-block break sound and crumble particles.
+- **Protection and support:** a `BlockPlaceEvent` into the cheese cell is cancelled. The cheese is removed when its support block is broken, when its support is moved by a piston (extend or retract), when a block or piston head is pushed into its cell, when an explosion destroys its support block or its cell, or when liquid flows into the cell. An untouched cheese drops the item in these cases; a partly eaten one does not.
 
 ### Cheese Armor
 
@@ -262,11 +391,12 @@ Examples:
 ## Verification
 
 - Built and tested on **Paper 26.2 build 135** with **Java 25**.
-- The Maven build's **5 unit tests** pass: food and armor ids and aliases, lore values, 3-minute durations, armor totals (30 armor, 20 toughness, 1.0 knockback resistance), enchantment lists, and the recipe keys/hints, menu slot layout, and title for every food and armor piece.
-- A live-server test plugin ran **536 checks with 0 failures**: item components, names, lore, stack size, custom data round-trip after serialization, the strict custom data gate for foods and armor (custom model data alone is ignored), all food attribute values and replacement, 3-minute expiry, logout/restart restore, extra current health kept across logout, expired-login health clamping, death cleanup, external Regeneration preservation, offline timers, armor base items, armor attribute modifiers and slot groups, all enchantments, the unbreakable component, the `foodpack:cheese` worn asset, full-set detection (missing piece, vanilla piece, wrong piece, and visuals-only piece all rejected), the set bonus apply, keep, renew, expire, and removal cycle (including no re-application while plenty of time remains), external Resistance or Fire Resistance preservation, and logout cleanup. It also checks all nine recipes (keys, shape and ingredient lists, yields, exact Block of Cheese ingredient rejecting a plain cookie, a Burger, and Mozzarella Sticks while accepting a genuine block, results carrying the plugin marker, name, lore, model, food or armor components, and round-trip serialization), and the menu (54-slot chest, title text, tile models and hidden tooltips at every frame/background/accent slot, 45 tiles around 9 buttons, food and armor button slots, genuine button items, recipe and click lore).
-- A real **26.2 player connection** (automated bot) ran **180 end-to-end checks with 0 failures** on a live Paper 26.2 server. It opened the menu with `/customfoods`, `/customfoods menu`, `/customfoods gui`, `/food`, and `/treats`; checked the window type (`minecraft:generic_9x6`), 90 slots, the title `★ TASTY TREATS ★ | Menu` with its gold gradient, all 54 filled top slots with the right `foodpack:menu/<tile>` models and hidden tooltips, and every food and armor button's name, marker, model, recipe line, and click hints; clicked the border (nothing), shift-clicked Orange Juice (exactly 1), clicked each food (16 each, with Burger right-clicked), clicked each armor piece (1 genuine piece each), and closed the menu. In the live 2×2 crafting grid it crafted three Blocks of Cheese (3 honeycomb + 1 sugar each), 2 Grilled Cheese from bread plus a crafted block (so the exact ingredient matched a crafted Block of Cheese), and a Cheese Helmet from a diamond helmet plus two crafted blocks; it confirmed the crafted items keep their marker, model, stats, enchants, unbreakable flag, food values, 16 stack size, and lore, confirmed the ingredients are used up, ate a crafted Grilled Cheese and saw `Grilled Cheese active for 3:00!`, and confirmed that bread plus a plain cookie gives no result. It also re-checked `/customfoods list`, `/customfoods give`, `/customfoods armor`, and a clean server log. Bot checks from version 1.1.0 (the food and armor code is unchanged) covered eating all five foods, logout/login restore with 24/28 HP kept, Regeneration healing, milk clearing effects, equipping all four armor pieces, **armor 30 / toughness 20 / knockback resistance 1.0**, **Resistance II and Fire Resistance**, a **20-damage mob attack reduced to 0.86 damage**, and removing the boots dropping the stats to 25 / 16 / 0.75 and removing the bonus effects. Two small paths in the menu handler were not exercised by the automated tests: the red permission message when a player lacks `tastytreats.give`, and the dropped-leftovers message when the inventory is full. They are verified by code review only.
-- The resource pack was checked against the vanilla 26.2 client jar: item definition folder (`assets/minecraft/items/`), model folder, pack format 88, `minecraft:select` on `custom_model_data` for the cookie and the four diamond armor items, vanilla trim select preserved as the fallback, equipment asset (`assets/foodpack/equipment/cheese.json`), 32×32 RGBA item textures, 64×32 worn armor layers, and a 128×128 pack icon. The 10 menu tiles have item definitions (`assets/foodpack/items/menu/`), models, and 16×16 textures, and every JSON file in the ZIP is valid.
-- The resource pack and the menu were **not** opened in a graphical Minecraft client, so the rendered item sprites, the worn cheese armor, the resource-pack prompt, and the in-game menu look were not viewed in a real client. The menu art is shown only as the generated mock-up in [Menu GUI](#menu-gui). The automated player was a Mineflayer bot, not a normal game client. If the models do not appear, make sure the pack is enabled in game and is above other packs that edit cookies or diamond armor. Whether the client lists the recipes in its recipe book was not checked.
+- The Maven build's **7 unit tests** pass: food and armor ids and aliases, lore values, 3-minute durations, armor totals (30 armor, 20 toughness, 1.0 knockback resistance), enchantment lists, the recipe keys/hints, menu slot layout, and title for every food and armor piece, plus the placeable flag, the per-slice Block of Cheese hunger/saturation values and lore, and the 7 bite model keys (and out-of-range errors).
+- A live-server test plugin ran **614 checks with 0 failures**: item components, names, lore, stack size, custom data round-trip after serialization, the strict custom data gate for foods and armor (custom model data alone is ignored), all food attribute values and replacement, 3-minute expiry, logout/restart restore, extra current health kept across logout, expired-login health clamping, death cleanup, external Regeneration preservation, offline timers, armor base items, armor attribute modifiers and slot groups, all enchantments, the unbreakable component, the `foodpack:cheese` worn asset, full-set detection (missing piece, vanilla piece, wrong piece, and visuals-only piece all rejected), the set bonus apply, keep, renew, expire, and removal cycle (including no re-application while plenty of time remains), external Resistance or Fire Resistance preservation, and logout cleanup. It also checks all nine recipes (keys, shape and ingredient lists, yields, exact Block of Cheese ingredient rejecting a plain cookie, a Burger, and Mozzarella Sticks while accepting a genuine block, results carrying the plugin marker, name, lore, model, food or armor components, and round-trip serialization), and the menu (54-slot chest, title text, tile models and hidden tooltips at every frame/background/accent slot, 45 tiles around 9 buttons, food and armor button slots, genuine button items, recipe and click lore). For the placeable Block of Cheese it checks that the item has no food or consumable component, keeps its marker, model, lore and 16 stack size, round-trips after serialization, and is the recipe result; that placement needs air above a solid block and refuses floating cells, solid cells, and an occupied cell; that placing creates one marked Interaction at the block centre (cake-sized hitbox 0.875×0.5, responsive, persistent) and one marked ItemDisplay half a block up (fixed billboard, centred transform, persistent) holding the paper `foodpack:cheese/bites_0` item; that each bite records the bite count, advances the display model through bite 0–6, applies the 3:00 effect, restores 2 hunger and 2.0 saturation (capped at 20), shows the slices-left action bar, works at full hunger and for a second player, and keeps one-slice-left entities until the last bite; that the last bite removes both entities with no drop and frees the cell; that breaking an untouched block drops one genuine Block of Cheese and a partly eaten block drops nothing; and that unmarked Interactions are ignored for eating and breaking. It also checks the Block of Cheese lore and effect values and the 7 bite model keys.
+- A real **26.2 player connection** (automated bot) ran **240 end-to-end checks with 0 failures** on a live Paper 26.2 server. It opened the menu with `/customfoods`, `/customfoods menu`, `/customfoods gui`, `/food`, and `/treats`; checked the window type (`minecraft:generic_9x6`), 90 slots, the title `★ TASTY TREATS ★ | Menu` with its gold gradient, all 54 filled top slots with the right `foodpack:menu/<tile>` models and hidden tooltips, and every food and armor button's name, marker, model, recipe line, and click hints; clicked the border (nothing), shift-clicked Orange Juice (exactly 1), clicked each food (16 each, with Burger right-clicked), clicked each armor piece (1 genuine piece each), and closed the menu. In the live 2×2 crafting grid it crafted three Blocks of Cheese (3 honeycomb + 1 sugar each), 2 Grilled Cheese from bread plus a crafted block (so the exact ingredient matched a crafted Block of Cheese), and a Cheese Helmet from a diamond helmet plus two crafted blocks; it confirmed the crafted items keep their marker, model, stats, enchants, unbreakable flag, food values, 16 stack size, and lore, confirmed the ingredients are used up, ate a crafted Grilled Cheese and saw `Grilled Cheese active for 3:00!`, and confirmed that bread plus a plain cookie gives no result. For the placeable Block of Cheese it gave 5 blocks with `/customfoods give`, placed one by right-clicking the top of a flat grass block, and checked that one item was used, one `interaction` entity appeared at the block centre and one `item_display` entity half a block above, and the display carried the `foodpack:cheese/bites_0` item model. It right-clicked the placed cheese 7 times and checked the messages `Block of Cheese active for 3:00!` then `Block of Cheese refreshed for 3:00!`, the action bar `Block of Cheese: 6 slices left`, `5 slices left`, …, `1 slice left`, then `Block of Cheese eaten!`, the display model moving through `bites_1` … `bites_6`, both entities staying until the seventh slice, and the server sending entity-destroy packets for both on the last slice with no item drop. It then drained hunger with a Hunger effect and checked that one slice restored 2 hunger (6 → 8) and 2.0 saturation (0 → 2.0); attacked a partly eaten block and checked that both entities vanished with no drop; attacked a full block and checked that one item dropped and could be picked up as a Block of Cheese; tried to place a second cheese on the occupied cell and checked that nothing was used or spawned; gave itself dirt and checked that placing it into the cheese cell was refused (cheese stayed, dirt stayed in the inventory, the cell stayed air); and dug out the support block and checked that the cheese entities vanished and the Block of Cheese item dropped and could be picked up. It also re-checked `/customfoods list`, `/customfoods give`, `/customfoods armor`, and a clean server log. Bot checks from version 1.1.0 covered eating the hand-held foods (Block of Cheese became a placeable slice food in 1.3.0, so it is no longer eaten from the hand), logout/login restore with 24/28 HP kept, Regeneration healing, milk clearing effects, equipping all four armor pieces, **armor 30 / toughness 20 / knockback resistance 1.0**, **Resistance II and Fire Resistance**, a **20-damage mob attack reduced to 0.86 damage**, and removing the boots dropping the stats to 25 / 16 / 0.75 and removing the bonus effects. Two small paths in the menu handler were not exercised by the automated tests: the red permission message when a player lacks `tastytreats.give`, and the dropped-leftovers message when the inventory is full. They are verified by code review only.
+- The resource pack was checked against the vanilla 26.2 client jar: item definition folder (`assets/minecraft/items/`), model folder, pack format 88, `minecraft:select` on `custom_model_data` for the cookie and the four diamond armor items, vanilla trim select preserved as the fallback, equipment asset (`assets/foodpack/equipment/cheese.json`), 32×32 RGBA item textures, 64×32 worn armor layers, and a 128×128 pack icon. The 10 menu tiles have item definitions (`assets/foodpack/items/menu/`), models, and 16×16 textures. The placed cheese block adds 7 item definitions (`assets/foodpack/items/cheese/bites_0.json` to `bites_6.json`) for `foodpack:block/cheese/bites_<n>`, 7 one-element block models (`assets/foodpack/models/block/cheese/`), and four 32×32 block textures. Every JSON file in the ZIP is valid.
+- The Sonion UI was tested as described in [What was checked for the Sonion UI](#what-was-checked-for-the-sonion-ui): MiniMessage parse of every config string, a live TAB 6.3.0 + Paper 26.2 bot packet capture, glyph metrics and line widths, HUD sprite sizes and slot alignment, and pack ZIP contents.
+- The resource pack and the menu were **not** opened in a graphical Minecraft client, so the rendered item sprites, the worn cheese armor, the 3D placed cheese block and its 7 bite stages, the resource-pack prompt, and the in-game menu look were not viewed in a real client. The placed cheese was checked through the server API (harness) and through the 26.2 player connection (bot: entity positions, `item_model` metadata for every bite stage, action bar packets, destroy packets, and drops); its 3D model positions and textures were reviewed with a generated texture sheet and model files, not in a game window. The menu art is shown only as the generated mock-up in [Menu GUI](#menu-gui). The automated player was a Mineflayer bot, not a normal game client. If the models do not appear, make sure the pack is enabled in game and is above other packs that edit cookies or diamond armor. Whether the client lists the recipes in its recipe book was not checked.
 
 ## Troubleshooting
 
@@ -276,20 +406,35 @@ Examples:
 - **Food shows the right model but has no lore or special effect:** Use `/customfoods give ...`. The resource pack only changes the model when `custom_model_data` matches. The plugin only treats a cookie as a custom food when the item has its `tastytreats:food` custom data marker, which `/customfoods give` adds. A cookie with only `custom_model_data` stays a normal vanilla cookie and gives no effect.
 - **Cheese Armor shows the cheese model but has no extra stats or set bonus:** Use `/customfoods armor ...`. A diamond armor item with only `custom_model_data` is still a normal diamond piece to the plugin. Its stats and set bonus need the `tastytreats:armor` custom data marker that the command adds.
 - **The full set bonus is missing:** Wear all four genuine pieces: Cheese Helmet, Cheese Chestplate, Cheese Leggings, and Cheese Boots. Wait 0.5 seconds. If another source is giving you a stronger Resistance or a longer Fire Resistance, the plugin keeps that effect instead of replacing it.
-- **Effect disappeared:** You died, drank milk, took off part of the armor set, or 3 minutes passed. Re-eat the food to start a new 3:00 timer. Re-equip the full armor set to get the set bonus back within 0.5 seconds.
+- **Effect disappeared:** You died, drank milk, took off part of the armor set, or 3 minutes passed. Eat the food again (or take another slice of placed cheese) to start a new 3:00 timer. Re-equip the full armor set to get the set bonus back within 0.5 seconds.
+- **Block of Cheese cannot be eaten from the hand:** The Block of Cheese item is placeable, not hand food. Right-click the top face of a solid block to place it, then right-click the placed cheese to eat a slice.
+- **Placed cheese is invisible or shows the wrong thing:** Enable the resource pack. The placed block is drawn by the pack's `foodpack:cheese/bites_0` … `bites_6` models on an item display. Eating and breaking still work without the pack.
+- **A partly eaten cheese broke and dropped nothing:** Only an untouched placed cheese returns the Block of Cheese item, like cake. Finish the slices, or break it before taking the first slice.
+- **Placed cheese disappeared on its own:** Its support block was broken or moved, a block, piston head, or liquid entered its cell, or an explosion reached it.
+- **Cheese will not place:** Hold the Block of Cheese in your main hand, right-click the top face of a solid block with an empty air cell above it, and make sure no cheese is already there. Survival and Creative only.
 - **Menu frame shows plain paper:** Enable the resource pack. The border and background are drawn by the pack's `foodpack:menu/*` item models. The food and armor buttons work without the pack.
 - **Menu says you do not have permission:** Give the player `tastytreats.give` to take items from the menu. Opening the menu needs `tastytreats.command`.
 - **A recipe does not accept a cookie as cheese, or a recipe is missing:** Block of Cheese in the recipes must be a genuine plugin Block of Cheese. Craft it from 3 honeycomb and 1 sugar, or take it from the menu. The recipes are added when the plugin starts, so check the server log for the `TastyTreats enabled` line and for recipe warnings.
+- **Sidebar, header/footer or tab list shows empty boxes instead of the logo or icons:** Enable the Tasty Treats resource pack (same file name, new SHA-1 from the Download table). The glyphs use the private use area and the `sonion:ui` font; without the pack the game has no glyph for them. Other packs must not override `assets/sonion/` or the `minecraft` HUD sprites.
+- **The sidebar did not change after copying `tab/config.yml`:** Check that the file is in `plugins/TAB/config.yml` (not a subfolder), then run `/tab reload` or restart. Keep your old file as a backup.
+- **Tab list names have no star icon on TAB 6.3+:** TAB 6.3 moved the tab list name format to `groups.yml`. Merge the `_DEFAULT_` keys from `tab/groups-snippet.yml` into `plugins/TAB/groups.yml` and run `/tab reload`. The sidebar, header and footer do not depend on that file.
+- **The hotbar still looks vanilla:** The pack is off, below another pack that changes `assets/minecraft/textures/gui/sprites/hud/`, or your client is not on 26.2. The hotbar sprites only override the matching 26.2 sprite files.
+- **A sidebar value shows `%ds_balance%` or `%rankup_rank%` as raw text:** Those placeholders need the same PlaceholderAPI expansion that your old scoreboard used. Check with `/papi parse me %ds_balance%`. The test server in this repository has no PlaceholderAPI, so it showed the raw placeholder text there; your live values are resolved by your server.
+- **Sidebar looks wider or has an odd gap when a value is very long:** Right-aligned values use the 1.20.3+ `||` format, and the sidebar widens to fit the longest line. Long values such as a large balance or a long world name can make the box wider than the 129 px logo. Shorten the label, or remove the value's leading text if needed.
 
 ## Repository layout
 
 ```text
-resourcepack/                     Source resource pack (pack.mcmeta, pack.png, assets/)
+resourcepack/                     Source resource pack: foodpack items/textures, Sonion font glyphs (assets/sonion/), HUD sprites (assets/minecraft/textures/gui/sprites/hud/)
+tab/config.yml                    Sonion MC TAB config (config-version 7, drop-in for plugins/TAB/config.yml)
+tab/groups-snippet.yml            _DEFAULT_ tab list name snippet for TAB 6.3+ (merge into plugins/TAB/groups.yml)
 plugin/                           Maven project for the Paper 26.2 plugin
-tools/generate_art.py             Regenerates the 32×32 item sprites, 16×16 menu tiles, worn armor layers, equipment asset, pack icon, and preview images
+tools/generate_art.py             Regenerates item sprites, placed cheese block models and textures, menu tiles, worn armor layers, pack icon, Sonion font glyphs, hotbar HUD sprites, and all preview images
 tools/fonts/                      Fonts used for the preview images (SIL OFL, licenses included)
-docs/preview.png                  Preview image used in this README
+docs/preview.png                  Preview image used for this README
 docs/gui_preview.png              Generated mock-up of the /customfoods menu (not a game screenshot)
+docs/sonion_scoreboard_preview.png  Generated mock-up of the Sonion sidebar (not a game screenshot)
+docs/sonion_hotbar_preview.png      Generated mock-up of the Sonion hotbar HUD (not a game screenshot)
 dist/TastyTreats-ResourcePack-26.2.zip   Ready-to-use resource pack
 dist/TastyTreats-Plugin-26.2.jar         Ready-to-use plugin
 ```
@@ -302,9 +447,9 @@ Use Java 25 and Maven 3.9+:
 mvn -f plugin/pom.xml clean package
 ```
 
-The plugin JAR is written to `plugin/target/TastyTreats-1.2.0.jar`. The Maven build also runs the unit tests.
+The plugin JAR is written to `plugin/target/TastyTreats-1.3.0.jar`. The Maven build also runs the unit tests.
 
-To rebuild the item textures, menu tiles, worn armor layers, equipment asset, pack icon, and preview images:
+To rebuild the item textures, placed cheese block models and textures, menu tiles, worn armor layers, equipment asset, pack icon, Sonion font glyphs, hotbar HUD sprites, and preview images:
 
 ```bash
 python3 -m venv .venv

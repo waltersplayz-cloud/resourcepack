@@ -1,0 +1,50 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "sonion:font/logo.png",
+      "ascent": 13,
+      "height": 28,
+      "chars": [
+        [
+          "\ue000"
+        ]
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "sonion:font/divider.png",
+      "ascent": 7,
+      "height": 7,
+      "chars": [
+        [
+          "\ue001"
+        ]
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "sonion:font/icons.png",
+      "ascent": 7,
+      "height": 9,
+      "chars": [
+        [
+          "\ue010",
+          "\ue011",
+          "\ue012",
+          "\ue013",
+          "\ue014",
+          "\ue015"
+        ],
+        [
+          "\ue016",
+          "\ue017",
+          "\ue018",
+          "\ue019",
+          "\ue01a",
+          "\ue01b"
+        ]
+      ]
+    }
+  ]
+}

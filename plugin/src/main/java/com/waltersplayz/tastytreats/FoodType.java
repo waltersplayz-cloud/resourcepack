@@ -21,6 +21,10 @@ import net.kyori.adventure.text.format.TextDecoration;
  * means 35% faster. Scale bonuses and health bonuses are added to the
  * matching player attributes. The lore and chat summary are generated from
  * these values so the numbers cannot drift apart.</p>
+ *
+ * <p>{@link #BLOCK_OF_CHEESE} is a placeable food: it is placed in the world
+ * like cake and eaten one slice at a time. Its nutrition and saturation are
+ * the values for one slice, and its item has no food or consumable component.</p>
  */
 public enum FoodType {
     BURGER(
@@ -71,10 +75,10 @@ public enum FoodType {
         "block_of_cheese",
         "Block of Cheese",
         TextColor.color(0xFFD83D),
-        "A whole block of cheese. Heavy and filling.",
-        "When eaten:",
-        12, 14.0F,
-        2.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        "A whole block of cheese. Place it, then eat it slice by slice like cake.",
+        "Each slice (7 per block):",
+        2, 2.0F,
+        1.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.0, -0.40, 12.0, false,
         Set.of("cheese_block", "blockcheese", "cheeseblock")
     );
@@ -183,6 +187,15 @@ public enum FoodType {
 
     public boolean regenerates() {
         return regenerates;
+    }
+
+    /**
+     * True when this food is placed in the world and eaten in slices, like cake.
+     * A placeable food item has no food or consumable component; its nutrition
+     * and saturation values apply to each slice.
+     */
+    public boolean placeable() {
+        return this == BLOCK_OF_CHEESE;
     }
 
     public Component displayNameComponent() {

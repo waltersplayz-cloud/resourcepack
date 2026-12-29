@@ -183,6 +183,7 @@ public final class FoodCommand implements TabExecutor {
                 .append(Component.text(" [" + type.id() + "]: ", NamedTextColor.WHITE))
                 .append(Component.text(type.summary(), NamedTextColor.GRAY)));
         }
+        sender.sendMessage(Component.text("Block of Cheese is placeable: put it on the ground, then right-click it to eat 7 slices like cake.", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Cheese Armor (wear all 4 pieces for the set bonus)", NamedTextColor.GOLD));
         for (CheeseArmorPiece piece : CheeseArmorPiece.values()) {
             sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)

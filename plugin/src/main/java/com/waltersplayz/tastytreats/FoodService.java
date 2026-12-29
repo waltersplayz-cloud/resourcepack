@@ -33,10 +33,13 @@ import org.bukkit.potion.PotionEffectType;
  * Builds the custom food items and manages their timed player effects.
  *
  * <p>Items are cookies with a custom model data string, a custom data marker,
- * a custom name, lore, food values, and a consumable component. Attribute
- * modifiers are transient so they are never baked into player data. The
- * active food and its end time are stored in the player's persistent data,
- * which lets the effect survive a logout or a server restart.</p>
+ * a custom name, lore, food values, and a consumable component. The Block of
+ * Cheese is placeable instead: its item has no food or consumable component,
+ * and {@link CheeseBlockService} turns it into a cake-like block that is eaten
+ * in seven slices. Attribute modifiers are transient so they are never baked
+ * into player data. The active food and its end time are stored in the
+ * player's persistent data, which lets the effect survive a logout or a server
+ * restart.</p>
  */
 public final class FoodService {
 
@@ -75,23 +78,30 @@ public final class FoodService {
             DataComponentTypes.CUSTOM_MODEL_DATA,
             CustomModelData.customModelData().addString(type.id()).build()
         );
-        item.setData(
-            DataComponentTypes.FOOD,
-            FoodProperties.food()
-                .nutrition(type.nutrition())
-                .saturation(type.saturation())
-                .canAlwaysEat(true)
-                .build()
-        );
-        item.setData(
-            DataComponentTypes.CONSUMABLE,
-            Consumable.consumable()
-                .consumeSeconds(type.consumeSeconds())
-                .animation(type.animation())
-                .sound(type.soundKey())
-                .hasConsumeParticles(type.consumeParticles())
-                .build()
-        );
+        if (type.placeable()) {
+            // The cookie base item has vanilla food values by default; remove them so the block
+            // is eaten slice by slice in the world, not from the hand.
+            item.unsetData(DataComponentTypes.FOOD);
+            item.unsetData(DataComponentTypes.CONSUMABLE);
+        } else {
+            item.setData(
+                DataComponentTypes.FOOD,
+                FoodProperties.food()
+                    .nutrition(type.nutrition())
+                    .saturation(type.saturation())
+                    .canAlwaysEat(true)
+                    .build()
+            );
+            item.setData(
+                DataComponentTypes.CONSUMABLE,
+                Consumable.consumable()
+                    .consumeSeconds(type.consumeSeconds())
+                    .animation(type.animation())
+                    .sound(type.soundKey())
+                    .hasConsumeParticles(type.consumeParticles())
+                    .build()
+            );
+        }
         item.editMeta(meta -> {
             meta.customName(type.displayNameComponent());
             meta.lore(type.loreLines());

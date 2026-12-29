@@ -1258,6 +1258,140 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
 
 
 # ---------------------------------------------------------------------------
+# Placed Block of Cheese (3D bite models and 32x32 block textures)
+# ---------------------------------------------------------------------------
+def make_cheese_block_textures() -> dict[str, Image.Image]:
+    """Builds the 32x32 textures for a placed Block of Cheese."""
+    OUT = c("#5A3A08")
+    SHADE = c("#B87812")
+    DARK = c("#D99A16")
+    MID = c("#F0B92C")
+    BASE = c("#FFD446")
+    LIGHT = c("#FFE37F")
+    HI = c("#FFF5C4")
+    HOLE = c("#C98A16")
+    HOLE_DARK = c("#A96A0E")
+    HOLE_LIGHT = c("#FFF0B0")
+    CUT_BASE = c("#FFE88A")
+    CUT_LIGHT = c("#FFF2B8")
+    CUT_SHADE = c("#F5D262")
+
+    def hole(cv: Canvas, x0: int, y0: int, x1: int, y1: int,
+             fill: Color = HOLE, dark: Color = HOLE_DARK, light: Color = HOLE_LIGHT) -> None:
+        cv.ellipse(x0, y0, x1, y1, dark)
+        cv.ellipse(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill)
+        cv.p(x0 + 1, y0 + 1, light)
+
+    # Top face: yellow cheese with a light bevel, a soft sheen and holes.
+    top = Canvas()
+    top.rect(0, 0, 31, 31, BASE)
+    top.rect(2, 2, 29, 29, BASE)
+    top.hline(2, 29, 2, LIGHT)
+    top.vline(2, 2, 29, LIGHT)
+    top.hline(2, 29, 29, SHADE)
+    top.vline(29, 2, 29, SHADE)
+    top.rect(4, 4, 13, 7, LIGHT)
+    top.hline(5, 9, 4, HI)
+    top.p(5, 5, HI)
+    hole(top, 8, 10, 13, 15)
+    hole(top, 19, 6, 25, 11)
+    hole(top, 15, 18, 20, 22)
+    hole(top, 23, 20, 27, 24)
+    hole(top, 6, 21, 11, 25)
+    hole(top, 11, 13, 14, 15, fill=DARK, dark=HOLE, light=LIGHT)
+
+    # Side face: the lower half of the texture is what side faces show.
+    side = Canvas()
+    side.rect(0, 0, 31, 31, MID)
+    side.hline(2, 29, 16, LIGHT)
+    side.hline(3, 28, 17, BASE)
+    side.rect(2, 18, 29, 27, BASE)
+    side.hline(4, 10, 18, LIGHT)
+    side.hline(20, 26, 25, LIGHT)
+    side.vline(3, 17, 27, LIGHT)
+    side.vline(2, 17, 28, SHADE)
+    side.vline(29, 17, 28, SHADE)
+    side.rect(2, 28, 29, 30, SHADE)
+    side.hline(2, 29, 31, DARK)
+    hole(side, 8, 20, 13, 24)
+    hole(side, 20, 19, 25, 23)
+    hole(side, 14, 24, 17, 26, fill=DARK, dark=HOLE, light=LIGHT)
+
+    # Cut face: pale cheese inside, shown on the side a slice was taken from.
+    cut = Canvas()
+    cut.rect(0, 0, 31, 31, CUT_BASE)
+    cut.hline(2, 29, 16, CUT_LIGHT)
+    cut.hline(2, 29, 17, HI)
+    cut.rect(5, 19, 11, 21, CUT_LIGHT)
+    cut.rect(18, 25, 26, 27, CUT_SHADE)
+    cut.vline(2, 16, 30, CUT_SHADE)
+    cut.vline(29, 16, 30, CUT_SHADE)
+    cut.hline(2, 29, 30, CUT_SHADE)
+    cut.hline(2, 29, 31, SHADE)
+    hole(cut, 9, 21, 13, 24, fill=CUT_SHADE, dark=HOLE, light=HOLE_LIGHT)
+    hole(cut, 20, 18, 24, 21, fill=CUT_SHADE, dark=HOLE, light=HOLE_LIGHT)
+    hole(cut, 15, 25, 17, 27, fill=CUT_SHADE, dark=HOLE, light=HOLE_LIGHT)
+
+    # Bottom face: darker rind, mostly hidden on the ground.
+    bottom = Canvas()
+    bottom.rect(0, 0, 31, 31, DARK)
+    bottom.rect(2, 2, 29, 29, DARK)
+    bottom.hline(2, 29, 2, MID)
+    bottom.vline(2, 2, 29, MID)
+    bottom.hline(2, 29, 29, SHADE)
+    bottom.vline(29, 2, 29, SHADE)
+    for y in (7, 13, 19, 25):
+        bottom.hline(4, 27, y, SHADE)
+    hole(bottom, 8, 9, 12, 12, fill=HOLE, dark=OUT, light=MID)
+    hole(bottom, 19, 17, 24, 21, fill=HOLE, dark=OUT, light=MID)
+    return {"top": top.img, "side": side.img, "cut": cut.img, "bottom": bottom.img}
+
+
+def write_cheese_block_assets(textures: dict[str, Image.Image]) -> None:
+    """Saves the block textures, the seven bite models, and their item model definitions."""
+    root = PACK / "assets" / "foodpack"
+    tex_dir = root / "textures" / "block"
+    items_dir = root / "items" / "cheese"
+    models_dir = root / "models" / "block" / "cheese"
+    for directory in (tex_dir, items_dir, models_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+    for name, img in textures.items():
+        img.save(tex_dir / f"cheese_{name}.png")
+    for bites in range(7):
+        model_id = f"foodpack:block/cheese/bites_{bites}"
+        (items_dir / f"bites_{bites}.json").write_text(
+            json.dumps({"model": {"type": "minecraft:model", "model": model_id}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        x0 = 1 + 2 * bites
+        west = "#inside" if bites > 0 else "#side"
+        model = {
+            "textures": {
+                "particle": "foodpack:block/cheese_side",
+                "top": "foodpack:block/cheese_top",
+                "bottom": "foodpack:block/cheese_bottom",
+                "side": "foodpack:block/cheese_side",
+                "inside": "foodpack:block/cheese_cut",
+            },
+            "elements": [
+                {
+                    "from": [x0, 0, 1],
+                    "to": [15, 8, 15],
+                    "faces": {
+                        "down": {"texture": "#bottom"},
+                        "up": {"texture": "#top"},
+                        "north": {"texture": "#side"},
+                        "south": {"texture": "#side"},
+                        "west": {"texture": west},
+                        "east": {"texture": "#side"},
+                    },
+                }
+            ],
+        }
+        (models_dir / f"bites_{bites}.json").write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
 # Pack icon and README preview
 # ---------------------------------------------------------------------------
 def make_icon(sprites: dict[str, Image.Image]) -> Image.Image:
@@ -1336,7 +1470,7 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
         (0, "orange_juice", "Orange Juice", "#FF9F43", ["-30% size", "+35% movement speed", "Drinkable bottle"], "Small, quick, and zesty for 3:00", "3:00"),
         (0, "grilled_cheese", "Grilled Cheese", "#FFD66B", ["-35% movement speed", "Regeneration I"], "Slow and healing for 3:00", "3:00"),
         (1, "mozzarella_sticks", "Mozzarella Sticks", "#FFC85A", ["+20% movement speed", "+4 max health (2 hearts)"], "Crisp, melty, and quick for 3:00", "3:00"),
-        (1, "block_of_cheese", "Block of Cheese", "#FFD83D", ["-40% movement speed", "+12 max health (6 hearts)"], "A heavy cheese feast for 3:00", "3:00"),
+        (1, "block_of_cheese", "Block of Cheese", "#FFD83D", ["-40% movement speed", "+12 max health (6 hearts)"], "Place it, then eat 7 slices like cake", "3:00"),
         (1, "cheese_armor", "Cheese Armor", "#FFE066", ["+30 armor, +20 toughness", "Protection IV on every piece", "Set: Resistance II, Fire Res."], "The best armor in the world", "SET"),
     ]
     row_index = {0: 0, 1: 0}
@@ -1400,6 +1534,1109 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
     return img
 
 
+# ---------------------------------------------------------------------------
+# Sonion MC UI: TAB sidebar font glyphs + hotbar HUD textures
+# ---------------------------------------------------------------------------
+SONION_NS = PACK / "assets" / "sonion"
+SONION_FONT_TEX = SONION_NS / "textures" / "font"
+SONION_FONT_DIR = SONION_NS / "font"
+HUD_SPRITE_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "sprites" / "hud"
+
+UI_INK = c("#0D0618")
+UI_PANEL = c("#160B2B")
+UI_PURPLE = c("#B44CFF")
+UI_PINK = c("#FF6EC7")
+UI_GOLD = c("#FFD75E")
+UI_GOLD_D = c("#D69420")
+UI_CYAN = c("#6FE7FF")
+UI_GREEN = c("#7CFFB2")
+UI_WHITE = c("#F4EEFF")
+UI_LAV = c("#C9B8FF")
+UI_MUTED = c("#9D8EC7")
+
+
+def ui_rgba(hex_code: str, alpha: int = 255) -> Color:
+    col = c(hex_code)
+    return (col[0], col[1], col[2], alpha)
+
+
+def ui_alpha(col: Color, alpha: int) -> Color:
+    return (col[0], col[1], col[2], alpha)
+
+
+def ui_mix(a: Color, b: Color, t: float) -> Color:
+    t = max(0.0, min(1.0, t))
+    return (
+        round(a[0] + (b[0] - a[0]) * t),
+        round(a[1] + (b[1] - a[1]) * t),
+        round(a[2] + (b[2] - a[2]) * t),
+        round(a[3] + (b[3] - a[3]) * t),
+    )
+
+
+def _corner_in(x: int, y: int, x0: int, y0: int, x1: int, y1: int, cut: int) -> bool:
+    """True when (x, y) is inside the rect, with a diagonal cut of `cut` pixels."""
+    if not (x0 <= x <= x1 and y0 <= y <= y1):
+        return False
+    dx = min(x - x0, x1 - x)
+    dy = min(y - y0, y1 - y)
+    return dx + dy >= cut
+
+
+# --- Sonion logo + divider -------------------------------------------------
+LOGO_W, LOGO_H = 128, 28
+DIVIDER_W, DIVIDER_H = 128, 7
+LOGO_LETTERS = {
+    "S": ["01110", "10001", "10000", "01110", "00001", "10001", "01110"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "N": ["10001", "11001", "10101", "10101", "10011", "10001", "10001"],
+    "I": ["111", "010", "010", "010", "010", "010", "111"],
+    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+}
+
+
+def _logo_word_layout() -> list[tuple[str, int, int]]:
+    letters: list[tuple[str, int, int]] = []
+    x = 0
+    for ch in "SONION":
+        w = len(LOGO_LETTERS[ch][0])
+        letters.append((ch, x, w))
+        x += w + 1
+    x += 3  # 4 columns in total = 8 px gap between the two words
+    for ch in "MC":
+        w = len(LOGO_LETTERS[ch][0])
+        letters.append((ch, x, w))
+        x += w + 1
+    return letters
+
+
+def make_sonion_logo() -> Image.Image:
+    cv = Canvas(LOGO_W, LOGO_H)
+    # plate: ink outline, gradient rim, dark inset
+    for y in range(4, 28):
+        for x in range(LOGO_W):
+            if _corner_in(x, y, 0, 4, LOGO_W - 1, 27, 4):
+                cv.p(x, y, UI_INK)
+    for y in range(5, 27):
+        for x in range(1, LOGO_W - 1):
+            if _corner_in(x, y, 1, 5, LOGO_W - 2, 26, 3):
+                base = ui_mix(UI_PURPLE, UI_PINK, x / (LOGO_W - 1))
+                if y == 5:
+                    base = ui_mix(base, UI_WHITE, 0.45)
+                elif y == 26:
+                    base = ui_mix(base, UI_INK, 0.35)
+                cv.p(x, y, base)
+    for y in range(6, 26):
+        for x in range(2, LOGO_W - 2):
+            if _corner_in(x, y, 2, 6, LOGO_W - 3, 25, 2):
+                base = ui_mix(UI_PANEL, ui_rgba("#21123F"), 0.5 if y < 12 else 0.0)
+                if y == 6:
+                    base = ui_mix(base, UI_PURPLE, 0.28)
+                elif y >= 23:
+                    base = ui_mix(base, UI_INK, 0.35)
+                cv.p(x, y, ui_alpha(base, 248))
+    # wordmark
+    layout = _logo_word_layout()
+    total_cols = max(col + w for _, col, w in layout)
+    word_w = (total_cols + 1) * 2
+    x_start = (LOGO_W - word_w) // 2
+    wy = 9
+    mask: set[tuple[int, int]] = set()
+    for ch, col0, _w in layout:
+        rows = LOGO_LETTERS[ch]
+        for ry, row in enumerate(rows):
+            for rx, bit in enumerate(row):
+                if bit == "1":
+                    for sy in range(2):
+                        for sx in range(2):
+                            mask.add((x_start + col0 * 2 + rx * 2 + sx, wy + ry * 2 + sy))
+    for x, y in mask:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if (dx or dy) and (x + dx, y + dy) not in mask:
+                    cv.p(x + dx, y + dy, UI_INK)
+    for x, y in mask:
+        base = ui_mix(UI_PURPLE, UI_PINK, (x - x_start) / word_w)
+        row = (y - wy) // 2
+        if row == 0:
+            base = ui_mix(base, UI_WHITE, 0.58)
+        elif row == 1:
+            base = ui_mix(base, UI_WHITE, 0.32)
+        elif row == 2:
+            base = ui_mix(base, UI_WHITE, 0.12)
+        elif row >= 5:
+            base = ui_mix(base, c("#7A2BC7"), 0.18 * (row - 4))
+        cv.p(x, y, base)
+
+    # side sparkles
+    star = ["..g..", ".gWg.", "gWWWg", ".gWg.", "..g.."]
+    star_pal = {"g": UI_GOLD, "W": UI_WHITE}
+    for cx in (7, 119):
+        for ry, row in enumerate(star):
+            for rx, ch in enumerate(row):
+                if ch in star_pal:
+                    cv.p(cx - 2 + rx, 15 - 2 + ry, star_pal[ch])
+    for px, py, col in ((11, 11, UI_CYAN), (116, 20, UI_CYAN), (11, 21, UI_PINK), (116, 10, UI_PINK)):
+        cv.p(px, py, col)
+
+    # crown on top of the plate
+    crown_fill: dict[tuple[int, int], Color] = {}
+    for sx in (1, 4, 7):
+        crown_fill[(sx, 1)] = UI_CYAN if sx == 4 else UI_WHITE
+    for x in (1, 2, 4, 6, 7):
+        crown_fill[(x, 2)] = UI_GOLD
+    for y in (3, 4):
+        for x in range(1, 8):
+            crown_fill[(x, y)] = UI_GOLD
+    for y in (5, 6):
+        for x in range(1, 8):
+            crown_fill[(x, y)] = ui_mix(UI_GOLD, UI_GOLD_D, 0.45 if y == 5 else 0.8)
+    crown_mask = set(crown_fill)
+    origin_x, origin_y = 64 - 4, 0
+    for x, y in crown_mask:
+        for nxx, nyy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nxx <= 8 and 0 <= nyy <= 8 and (nxx, nyy) not in crown_mask:
+                cv.p(origin_x + nxx, origin_y + nyy, UI_INK)
+    for (x, y), col in crown_fill.items():
+        cv.p(origin_x + x, origin_y + y, col)
+    # crown gems
+    cv.p(origin_x + 2, origin_y + 4, UI_CYAN)
+    cv.p(origin_x + 4, origin_y + 4, UI_PINK)
+    cv.p(origin_x + 6, origin_y + 4, UI_CYAN)
+    cv.p(origin_x + 1, origin_y + 7, UI_INK)
+    cv.p(origin_x + 2, origin_y + 7, UI_INK)
+    cv.p(origin_x + 3, origin_y + 7, UI_INK)
+    cv.p(origin_x + 4, origin_y + 7, UI_INK)
+    cv.p(origin_x + 5, origin_y + 7, UI_INK)
+    cv.p(origin_x + 6, origin_y + 7, UI_INK)
+    cv.p(origin_x + 7, origin_y + 7, UI_INK)
+    return cv.img
+
+
+def make_sonion_divider() -> Image.Image:
+    cv = Canvas(DIVIDER_W, DIVIDER_H)
+    for x in range(DIVIDER_W):
+        fade = 1.0
+        if x < 6:
+            fade = x / 6
+        elif x > DIVIDER_W - 7:
+            fade = (DIVIDER_W - 1 - x) / 6
+        if fade <= 0:
+            continue
+        hue = ui_mix(UI_PURPLE, UI_PINK, x / (DIVIDER_W - 1))
+        cv.p(x, 2, ui_alpha(ui_mix(hue, UI_WHITE, 0.45), round(255 * fade)))
+        cv.p(x, 3, ui_alpha(ui_mix(hue, UI_INK, 0.20), round(255 * fade)))
+    # centre gem (diamond, 6 px wide)
+    cx = 63.5
+    for y in range(DIVIDER_H):
+        for x in range(DIVIDER_W):
+            d = abs(x - cx) + abs(y - 3)
+            if d <= 0.5:
+                cv.p(x, y, UI_WHITE)
+            elif d <= 1.5:
+                cv.p(x, y, ui_mix(UI_GOLD, UI_WHITE, 0.35))
+            elif d <= 2.5:
+                cv.p(x, y, UI_GOLD)
+            elif d <= 3.5 and abs(x - cx) <= 1.5:
+                cv.p(x, y, UI_GOLD_D)
+    # side gems + sparkles
+    for gx, col in ((52, UI_PINK), (76, UI_PINK)):
+        for dx, dy, cc in ((0, 2, col), (0, 4, col), (-1, 3, ui_mix(col, UI_WHITE, 0.4)), (1, 3, ui_mix(col, UI_WHITE, 0.4)), (0, 3, UI_WHITE)):
+            cv.p(gx + dx, dy, cc)
+    for sx, sy, col in ((43, 1, UI_CYAN), (85, 5, UI_CYAN), (36, 4, UI_LAV), (92, 2, UI_LAV)):
+        cv.p(sx, sy, col)
+    return cv.img
+
+
+# --- Sonion icon sheet (6 x 2 cells of 13 x 9) -----------------------------
+ICON_CELL_W, ICON_CELL_H = 13, 9
+ICON_COLS, ICON_ROWS = 6, 2
+ICON_BARS = [
+    UI_PINK,      # 0 player
+    UI_GOLD,      # 1 rank
+    UI_PURPLE,    # 2 group
+    UI_GREEN,     # 3 balance
+    UI_CYAN,      # 4 online
+    c("#FF9A62"),  # 5 staff
+    c("#5BD68A"),  # 6 world
+    c("#7FA8FF"),  # 7 ping
+    UI_LAV,       # 8 date
+    UI_GOLD,      # 9 time
+    UI_GOLD,      # 10 star
+    c("#FF6E9E"),  # 11 heart
+]
+
+
+def _blank_icon() -> Canvas:
+    return Canvas(9, 9)
+
+
+def _circle_mask(cx: float, cy: float, r: float) -> set[tuple[int, int]]:
+    mask: set[tuple[int, int]] = set()
+    for y in range(9):
+        for x in range(9):
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                mask.add((x, y))
+    return mask
+
+
+def _paint_outline(cv: Canvas, mask: set[tuple[int, int]], fill_fn, colour: Color = UI_INK, diagonal: bool = True) -> None:
+    offsets = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    if diagonal:
+        offsets += [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+    for x, y in mask:
+        for dx, dy in offsets:
+            if (x + dx, y + dy) not in mask:
+                cv.p(x + dx, y + dy, colour)
+    for x, y in mask:
+        cv.p(x, y, fill_fn(x, y) if callable(fill_fn) else fill_fn)
+
+
+def _icon_player() -> Image.Image:
+    cv = _blank_icon()
+    pattern = [
+        "..kkkkk..",
+        ".kwwwwwk.",
+        ".kwwlwwk.",
+        ".klllllk.",
+        "..kkkkk..",
+        ".kkkkkkk.",
+        "kwwwwwwwk",
+        "kwwlllllk",
+        "klllllllk",
+    ]
+    pal = {"k": UI_INK, "w": UI_WHITE, "l": UI_LAV}
+    for y, row in enumerate(pattern):
+        for x, ch in enumerate(row):
+            if ch in pal:
+                cv.p(x, y, pal[ch])
+    return cv.img
+
+
+def _icon_rank() -> Image.Image:
+    cv = _blank_icon()
+    pattern = [
+        ".kkkkkkk.",
+        "kgygggggk",
+        "kgwggggok",
+        ".kggggok.",
+        "..kggok..",
+        "...kgk...",
+        "..kgggk..",
+        ".kgggggk.",
+        ".kkkkkkk.",
+    ]
+    pal = {
+        "k": UI_INK, "g": UI_GOLD, "y": ui_mix(UI_GOLD, UI_WHITE, 0.55), "o": UI_GOLD_D,
+        "w": UI_WHITE,
+    }
+    for y, row in enumerate(pattern):
+        for x, ch in enumerate(row):
+            if ch in pal:
+                cv.p(x, y, pal[ch])
+    cv.p(4, 1, ui_mix(UI_GOLD, UI_WHITE, 0.75))
+    cv.p(3, 3, UI_PINK)
+    cv.p(4, 3, UI_GOLD)
+    cv.p(5, 3, UI_CYAN)
+    return cv.img
+
+
+def _icon_group() -> Image.Image:
+    cv = _blank_icon()
+    pattern = [
+        ".kkkkkkk.",
+        "kgygggogk",
+        "kPpppppdk",
+        "kpPpWppdk",
+        "kppWWWpdk",
+        "kpPpWppdk",
+        ".kppppdk.",
+        "..kppdk..",
+        "...kkk...",
+    ]
+    pal = {
+        "k": UI_INK, "g": UI_GOLD, "y": ui_mix(UI_GOLD, UI_WHITE, 0.5), "o": UI_GOLD_D,
+        "P": ui_mix(UI_PURPLE, UI_WHITE, 0.4), "p": UI_PURPLE, "d": c("#7A2BC7"), "W": UI_WHITE,
+    }
+    for y, row in enumerate(pattern):
+        for x, ch in enumerate(row):
+            if ch in pal:
+                cv.p(x, y, pal[ch])
+    return cv.img
+
+
+def _icon_balance() -> Image.Image:
+    cv = _blank_icon()
+    back = _circle_mask(5.4, 3.0, 2.3)
+    _paint_outline(cv, back, lambda x, y: ui_mix(UI_GOLD_D, UI_GOLD, 0.25 if x <= 5 else 0.0))
+    front = _circle_mask(3.4, 5.8, 2.6)
+
+    def fill(x: int, y: int) -> Color:
+        if (x, y) in {(3, 5), (3, 6)}:
+            return UI_WHITE
+        if (x, y) == (4, 6):
+            return ui_mix(UI_GOLD, UI_WHITE, 0.5)
+        if x >= 5 or y >= 7:
+            return UI_GOLD_D
+        if (x, y) in {(2, 4), (2, 5), (3, 4)}:
+            return ui_mix(UI_GOLD, UI_WHITE, 0.55)
+        return UI_GOLD
+
+    _paint_outline(cv, front, fill)
+    return cv.img
+
+
+def _icon_online() -> Image.Image:
+    cv = _blank_icon()
+    globe = _circle_mask(4, 4, 3.2)
+    land = {(2, 2), (3, 2), (3, 3), (2, 3), (5, 4), (6, 4), (5, 5), (4, 6), (5, 6)}
+
+    def fill(x: int, y: int) -> Color:
+        if (x, y) in land:
+            return ui_mix(UI_GREEN, c("#2FA76B"), 0.35 if y >= 5 else 0.0)
+        if x <= 3 and y <= 3:
+            return ui_mix(c("#2F8FFF"), UI_CYAN, 0.45)
+        if x >= 5 or y >= 6:
+            return c("#2F7BE0")
+        return c("#3A9BFF")
+
+    _paint_outline(cv, globe, fill)
+    return cv.img
+
+
+def _icon_staff() -> Image.Image:
+    cv = _blank_icon()
+    fill: dict[tuple[int, int], Color] = {}
+    for sx in (1, 4, 7):
+        fill[(sx, 1)] = UI_CYAN if sx == 4 else ui_mix(UI_GOLD, UI_WHITE, 0.55)
+    for x in (1, 2, 4, 6, 7):
+        fill[(x, 2)] = UI_GOLD
+    for y in (3, 4):
+        for x in range(1, 8):
+            fill[(x, y)] = ui_mix(UI_GOLD, UI_WHITE, 0.25) if y == 3 else UI_GOLD
+    for y in (5, 6):
+        for x in range(1, 8):
+            fill[(x, y)] = ui_mix(UI_GOLD, UI_GOLD_D, 0.45 if y == 5 else 0.8)
+    _paint_outline(cv, set(fill), lambda x, y: fill[(x, y)], diagonal=False)
+    cv.p(2, 4, UI_CYAN)
+    cv.p(4, 4, UI_PINK)
+    cv.p(6, 4, UI_CYAN)
+    return cv.img
+
+
+def _icon_world() -> Image.Image:
+    cv = _blank_icon()
+    mask = {(x, y) for y in range(1, 8) for x in range(1, 8)}
+
+    def fill(x: int, y: int) -> Color:
+        if y == 1:
+            return c("#9CFFC4")
+        if y == 2:
+            return ui_mix(UI_GREEN, c("#3FCB86"), 0.2 if x <= 4 else 0.55)
+        if y == 3:
+            if x in (1, 3, 5, 7):
+                return c("#43CE88")
+            return c("#B06A3B")
+        if x >= 6 or y >= 7:
+            return c("#7A4426")
+        if (x, y) in {(2, 4), (4, 5), (3, 6)}:
+            return c("#8F532D")
+        return c("#B06A3B")
+
+    _paint_outline(cv, mask, fill)
+    return cv.img
+
+
+def _icon_ping() -> Image.Image:
+    cv = _blank_icon()
+    bars = [
+        (1, 5, ui_mix(UI_GREEN, UI_CYAN, 0.1)),
+        (4, 3, ui_mix(UI_GREEN, UI_CYAN, 0.55)),
+        (7, 1, UI_CYAN),
+    ]
+    for x0, top, col in bars:
+        for x in (x0, x0 + 1):
+            for y in range(top, 9):
+                c2 = col
+                if y == top:
+                    c2 = ui_mix(col, UI_WHITE, 0.6)
+                elif x == x0 + 1:
+                    c2 = ui_mix(col, UI_INK, 0.25)
+                cv.p(x, y, c2)
+    return cv.img
+
+
+def _icon_date() -> Image.Image:
+    cv = _blank_icon()
+    body = {(x, y) for y in range(2, 8) for x in range(1, 8)}
+
+    def fill(x: int, y: int) -> Color:
+        if y <= 3:
+            return ui_mix(UI_PINK, c("#C22E8E"), 0.25 if x >= 5 else 0.0)
+        if y == 4:
+            return ui_mix(UI_WHITE, UI_LAV, 0.25)
+        if (x, y) in {(2, 5), (4, 5), (6, 5), (2, 7)}:
+            return c("#7A3BD1")
+        if (x, y) == (4, 7):
+            return UI_PINK
+        if (x, y) == (6, 7):
+            return c("#7A3BD1")
+        return ui_mix(UI_WHITE, UI_LAV, 0.45 if x >= 5 else 0.2)
+
+    _paint_outline(cv, body, fill)
+    cv.p(2, 0, UI_GOLD)
+    cv.p(2, 1, ui_mix(UI_GOLD, UI_WHITE, 0.4))
+    cv.p(6, 0, UI_GOLD)
+    cv.p(6, 1, ui_mix(UI_GOLD, UI_WHITE, 0.4))
+    return cv.img
+
+
+def _icon_time() -> Image.Image:
+    cv = _blank_icon()
+    circle = _circle_mask(4, 4, 3.4)
+
+    def rim(x: int, y: int) -> Color:
+        d = (x - 4) ** 2 + (y - 4) ** 2
+        if d <= 5.2:
+            return c("#1B2447")
+        if x >= 5 or y >= 6:
+            return UI_GOLD_D
+        return ui_mix(UI_GOLD, UI_WHITE, 0.35 if (x <= 3 and y <= 3) else 0.0)
+
+    _paint_outline(cv, circle, rim)
+    for x, y in ((4, 2), (4, 3), (4, 4), (5, 4)):
+        cv.p(x, y, UI_WHITE)
+    cv.p(4, 1, UI_PINK)
+    return cv.img
+
+
+def _icon_star() -> Image.Image:
+    cv = _blank_icon()
+    for y in range(9):
+        for x in range(9):
+            d = abs(x - 4) + abs(y - 4)
+            if d <= 1:
+                cv.p(x, y, UI_WHITE)
+            elif d == 2:
+                cv.p(x, y, ui_mix(UI_GOLD, UI_WHITE, 0.35))
+            elif x == 4 or y == 4:
+                cv.p(x, y, ui_mix(UI_GOLD, UI_GOLD_D, 0.25 if d >= 5 else 0.0))
+    cv.p(7, 1, UI_CYAN)
+    cv.p(1, 7, UI_PINK)
+    return cv.img
+
+
+def _icon_heart() -> Image.Image:
+    cv = _blank_icon()
+    mask = set()
+    rows = {
+        1: (2, 3, 5, 6),
+        2: (1, 2, 3, 5, 6, 7),
+        3: tuple(range(1, 8)),
+        4: tuple(range(1, 8)),
+        5: (2, 3, 4, 5, 6),
+        6: (3, 4, 5),
+        7: (4,),
+    }
+    for y, xs in rows.items():
+        for x in xs:
+            mask.add((x, y))
+    base = c("#FF5C8A")
+    light = c("#FFB3CC")
+    dark = c("#C22E5A")
+
+    def fill(x: int, y: int) -> Color:
+        if (x, y) in {(2, 2), (3, 2), (2, 3)}:
+            return light
+        if x >= 6 or y >= 6:
+            return dark
+        return base
+
+    _paint_outline(cv, mask, fill)
+    return cv.img
+
+
+def make_sonion_icons() -> Image.Image:
+    sheet = Image.new("RGBA", (ICON_COLS * ICON_CELL_W, ICON_ROWS * ICON_CELL_H), (0, 0, 0, 0))
+    builders = [
+        _icon_player, _icon_rank, _icon_group, _icon_balance, _icon_online, _icon_staff,
+        _icon_world, _icon_ping, _icon_date, _icon_time, _icon_star, _icon_heart,
+    ]
+    for idx, builder in enumerate(builders):
+        gx = (idx % ICON_COLS) * ICON_CELL_W
+        gy = (idx // ICON_COLS) * ICON_CELL_H
+        bar = ICON_BARS[idx]
+        for y in range(9):
+            for x in (0, 1):
+                if x == 0:
+                    col = ui_mix(bar, UI_WHITE, {0: 0.65, 1: 0.25}.get(y, 0.08))
+                else:
+                    col = ui_mix(bar, UI_INK, {7: 0.15, 8: 0.35}.get(y, 0.0))
+                sheet.putpixel((gx + x, gy + y), col)
+        icon = builder()
+        sheet.alpha_composite(icon, (gx + 4, gy))
+    return sheet
+
+
+def write_sonion_font_assets() -> tuple[Image.Image, Image.Image, Image.Image]:
+    logo = make_sonion_logo()
+    divider = make_sonion_divider()
+    icons = make_sonion_icons()
+    SONION_FONT_TEX.mkdir(parents=True, exist_ok=True)
+    SONION_FONT_DIR.mkdir(parents=True, exist_ok=True)
+    logo.save(SONION_FONT_TEX / "logo.png")
+    divider.save(SONION_FONT_TEX / "divider.png")
+    icons.save(SONION_FONT_TEX / "icons.png")
+    icon_chars = [[chr(0xE010 + i) for i in range(6)], [chr(0xE010 + i) for i in range(6, 12)]]
+    font = {
+        "providers": [
+            {"type": "bitmap", "file": "sonion:font/logo.png", "ascent": 13, "height": LOGO_H, "chars": [["\ue000"]]},
+            {"type": "bitmap", "file": "sonion:font/divider.png", "ascent": 7, "height": DIVIDER_H, "chars": [["\ue001"]]},
+            {"type": "bitmap", "file": "sonion:font/icons.png", "ascent": 7, "height": ICON_CELL_H, "chars": icon_chars},
+        ]
+    }
+    (SONION_FONT_DIR / "ui.json").write_text(json.dumps(font, indent=2) + "\n", encoding="utf-8")
+    return logo, divider, icons
+
+
+# --- Hotbar HUD textures ----------------------------------------------------
+def _hud_hue(x: float) -> Color:
+    return ui_mix(UI_PURPLE, UI_PINK, max(0.0, min(1.0, x / 181.0)))
+
+
+def make_hotbar_texture() -> Image.Image:
+    cv = Canvas(182, 22)
+    for y in range(22):
+        for x in range(182):
+            if _corner_in(x, y, 0, 0, 181, 21, 2):
+                cv.p(x, y, UI_INK)
+    for i in range(9):
+        x0 = 1 + 20 * i
+        for ly in range(20):
+            for lx in range(20):
+                gx, gy = x0 + lx, 1 + ly
+                hue = _hud_hue(gx)
+                interior = 2 <= lx <= 17 and 2 <= ly <= 17
+                corner = (lx, ly) in {(2, 2), (17, 2), (2, 17), (17, 17)}
+                if interior and not corner:
+                    t = (ly - 2) / 15.0
+                    base = ui_mix(ui_rgba("#2B1A52"), ui_rgba("#130A28"), t)
+                    if ly == 2:
+                        base = ui_mix(base, UI_WHITE, 0.10)
+                    elif ly == 17:
+                        base = ui_mix(base, UI_INK, 0.30)
+                    cv.p(gx, gy, ui_alpha(base, 210 + round(6 * t)))
+                    continue
+                if corner:
+                    if ly <= 2:
+                        col = ui_mix(hue, UI_INK, 0.30)
+                    else:
+                        col = ui_mix(hue, UI_INK, 0.52)
+                elif ly == 0:
+                    col = ui_mix(hue, UI_WHITE, 0.52)
+                elif ly == 1:
+                    col = ui_mix(hue, UI_WHITE, 0.16)
+                elif ly == 18:
+                    col = ui_mix(hue, UI_INK, 0.26)
+                elif ly == 19:
+                    col = ui_mix(hue, UI_INK, 0.55)
+                elif lx == 0:
+                    col = ui_mix(hue, UI_WHITE, 0.34 if ly < 10 else 0.12)
+                elif lx == 1:
+                    col = ui_mix(hue, UI_WHITE, 0.06 if ly < 10 else 0.0)
+                elif lx == 18:
+                    col = ui_mix(hue, UI_INK, 0.22)
+                elif lx == 19:
+                    col = ui_mix(hue, UI_INK, 0.52)
+                else:
+                    col = hue
+                cv.p(gx, gy, col)
+    # gold rivets between the slots
+    for i in range(8):
+        sx = 20 + 20 * i
+        cv.p(sx, 10, ui_mix(UI_GOLD, UI_WHITE, 0.55))
+        cv.p(sx + 1, 10, UI_GOLD)
+        cv.p(sx, 11, UI_GOLD)
+        cv.p(sx + 1, 11, UI_GOLD_D)
+    # gold corner studs at the two ends of the bar
+    for sx, sy, col in ((1, 1, ui_mix(UI_GOLD, UI_WHITE, 0.5)), (180, 1, UI_GOLD), (1, 20, UI_GOLD_D), (180, 20, UI_GOLD_D)):
+        cv.p(sx, sy, col)
+    return cv.img
+
+
+def make_hotbar_selection() -> Image.Image:
+    w, h = 24, 23
+    cv = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            if not _corner_in(x, y, 0, 0, w - 1, h - 1, 1):
+                continue
+            if 4 <= x <= 19 and 4 <= y <= 19:
+                continue
+            ring = min(x, w - 1 - x, y, h - 1 - y)
+            hue = ui_mix(UI_PURPLE, UI_PINK, x / (w - 1))
+            if ring == 0:
+                col = UI_INK
+            elif ring == 1:
+                light_side = x <= 2 or y <= 2
+                col = ui_mix(UI_GOLD, UI_WHITE, 0.45) if light_side else UI_GOLD
+                if not light_side and (x >= w - 3 or y >= h - 3):
+                    col = UI_GOLD_D
+            elif ring == 2:
+                col = ui_mix(hue, UI_WHITE, 0.25 if (x <= 3 or y <= 3) else 0.0)
+                if x >= w - 4 or y >= h - 4:
+                    col = ui_mix(hue, UI_INK, 0.15)
+            else:
+                col = ui_mix(hue, UI_INK, 0.45)
+            cv.p(x, y, col)
+    for cx, cy in ((2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3)):
+        cv.p(cx, cy, UI_WHITE)
+        cv.p(cx - 1 if cx < w // 2 else cx + 1, cy, ui_mix(UI_GOLD, UI_WHITE, 0.3))
+    # jewel at the top centre
+    cv.p(11, 0, UI_WHITE)
+    cv.p(12, 0, UI_WHITE)
+    cv.p(11, 1, ui_mix(UI_PINK, UI_WHITE, 0.35))
+    cv.p(12, 1, UI_PINK)
+    return cv.img
+
+
+def make_hotbar_offhand_left() -> Image.Image:
+    w, h = 29, 24
+    cv = Canvas(w, h)
+    for y in range(1, 23):
+        for x in range(0, 22):
+            if not _corner_in(x, y, 0, 1, 21, 22, 3):
+                continue
+            if 3 <= x <= 18 and 4 <= y <= 19:
+                continue
+            ring = min(x, 21 - x, y - 1, 22 - y)
+            t = ((x / 21.0) + ((y - 1) / 21.0)) / 2.0
+            hue = ui_mix(UI_PURPLE, UI_PINK, t)
+            if ring == 0:
+                col = UI_INK
+            elif ring == 1:
+                light_side = x <= 1 or y <= 2
+                col = ui_mix(UI_GOLD, UI_WHITE, 0.4) if light_side else UI_GOLD
+                if x >= 20 or y >= 21:
+                    col = UI_GOLD_D
+            else:
+                col = hue
+                if x >= 19 or y >= 20:
+                    col = ui_mix(hue, UI_INK, 0.2)
+                if x <= 2 and y <= 3:
+                    col = ui_mix(hue, UI_WHITE, 0.25)
+            cv.p(x, y, col)
+    for cx, cy in ((2, 3), (19, 3), (2, 20), (19, 20)):
+        cv.p(cx, cy, UI_WHITE)
+    # jewel at top and bottom centre
+    cv.p(10, 2, ui_mix(UI_GOLD, UI_WHITE, 0.7))
+    cv.p(11, 2, UI_GOLD)
+    cv.p(10, 21, UI_GOLD)
+    cv.p(11, 21, UI_GOLD_D)
+    return cv.img
+
+
+def make_xp_bar_textures() -> tuple[Image.Image, Image.Image]:
+    bg = Canvas(182, 5)
+    prog = Canvas(182, 5)
+    for x in range(182):
+        hue = _hud_hue(x)
+        for y in range(5):
+            if x in (0, 181) and y in (0, 4):
+                continue
+            if x in (0, 181):
+                bg.p(x, y, ui_alpha(UI_INK, 235))
+                continue
+            if y == 0:
+                bg.p(x, y, ui_alpha(UI_INK, 235))
+                prog.p(x, y, ui_mix(hue, UI_WHITE, 0.58))
+            elif y == 1:
+                bg.p(x, y, ui_alpha(c("#2B1A52"), 215))
+                prog.p(x, y, ui_mix(hue, UI_WHITE, 0.20))
+            elif y == 2:
+                bg.p(x, y, ui_alpha(UI_PANEL, 225))
+                prog.p(x, y, hue)
+            elif y == 3:
+                bg.p(x, y, ui_alpha(c("#211340"), 215))
+                prog.p(x, y, ui_mix(hue, UI_INK, 0.22))
+            else:
+                bg.p(x, y, ui_alpha(UI_INK, 235))
+                prog.p(x, y, ui_mix(hue, UI_INK, 0.45))
+    return bg.img, prog.img
+
+
+_ATK_BG_MASK = [
+    "..................",
+    "..............##..",
+    ".............#..#.",
+    "............#...#.",
+    "...........#....#.",
+    "..........#...#.#.",
+    ".........#...##..#",
+    "........#...#.#..#",
+    ".......#...#.#...#",
+    "......#...#..#...#",
+    "..#..#...#...#...#",
+    ".#.##...#.....#.#.",
+    "..#....#.......#..",
+    "..#...#...........",
+    ".#....#...........",
+    "#...##.#..........",
+    "#..#..#...........",
+    ".##...............",
+]
+_ATK_PROGRESS_MASK = [
+    "..................",
+    "..............##..",
+    ".............####.",
+    "............#####.",
+    "...........######.",
+    "..........#######.",
+    ".........#########",
+    "........#####.####",
+    ".......#####.#####",
+    "......#####..#####",
+    "..#..#####...#####",
+    ".########.....###.",
+    "..######.......#..",
+    "..#####...........",
+    ".######...........",
+    "########..........",
+    "####..#...........",
+    ".##...............",
+]
+
+
+def make_attack_indicator_textures() -> tuple[Image.Image, Image.Image]:
+    bg = Canvas(18, 18)
+    prog = Canvas(18, 18)
+    for y in range(18):
+        for x in range(18):
+            on = _ATK_PROGRESS_MASK[y][x] == "#"
+            outline = _ATK_BG_MASK[y][x] == "#"
+            if outline:
+                bg.p(x, y, ui_alpha(ui_rgba("#3A2466"), 225))
+            if on:
+                t = (x + (17 - y)) / 34.0
+                col = ui_mix(UI_GOLD, UI_PINK, t)
+                if x + (17 - y) >= 27:
+                    col = ui_mix(col, UI_WHITE, 0.35)
+                prog.p(x, y, col)
+    return bg.img, prog.img
+
+
+def make_sonion_hud_textures() -> dict[str, Image.Image]:
+    HUD_SPRITE_DIR.mkdir(parents=True, exist_ok=True)
+    hotbar = make_hotbar_texture()
+    hotbar.save(HUD_SPRITE_DIR / "hotbar.png")
+    selection = make_hotbar_selection()
+    selection.save(HUD_SPRITE_DIR / "hotbar_selection.png")
+    offhand = make_hotbar_offhand_left()
+    offhand.save(HUD_SPRITE_DIR / "hotbar_offhand_left.png")
+    offhand.transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(HUD_SPRITE_DIR / "hotbar_offhand_right.png")
+    xp_bg, xp_prog = make_xp_bar_textures()
+    xp_bg.save(HUD_SPRITE_DIR / "experience_bar_background.png")
+    xp_prog.save(HUD_SPRITE_DIR / "experience_bar_progress.png")
+    atk_bg, atk_prog = make_attack_indicator_textures()
+    atk_bg.save(HUD_SPRITE_DIR / "hotbar_attack_indicator_background.png")
+    atk_prog.save(HUD_SPRITE_DIR / "hotbar_attack_indicator_progress.png")
+    return {
+        "hotbar": hotbar,
+        "selection": selection,
+        "offhand_left": offhand,
+        "xp_bg": xp_bg,
+        "xp_prog": xp_prog,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Sonion MC mock-up previews (sidebar + hotbar)
+# ---------------------------------------------------------------------------
+MOCK_HEART = [
+    "..kk.kk..",
+    ".kRhkRRk.",
+    "kRhRRRRrk",
+    "kRRRRRRrk",
+    "kRRRRRRrk",
+    ".kRRRRrk.",
+    "..kRRrk..",
+    "...kkk...",
+]
+MOCK_DRUMSTICK = [
+    "...kkkk..",
+    "..kmmhhk.",
+    ".kmmhmmMk",
+    ".kmmmmMMk",
+    "..kmmMMk.",
+    "..kbkk...",
+    ".kbk.....",
+    "kbk......",
+    "bb.......",
+]
+MOCK_HEART_PAL = {"k": UI_INK, "R": c("#FF3B55"), "h": c("#FFB3C2"), "r": c("#B3143A")}
+MOCK_DRUM_PAL = {"k": UI_INK, "m": c("#B96A3E"), "h": c("#E8A56B"), "M": c("#8A4A28"), "b": UI_WHITE}
+
+
+def _mock_scene(width: int, height: int, horizon: int) -> Image.Image:
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 255))
+    px = img.load()
+    top = ui_rgba("1B0C33")
+    mid = ui_rgba("3D1E6E")
+    low = ui_rgba("B857A6")
+    for y in range(horizon + 1):
+        t = y / max(1, horizon)
+        col = ui_mix(top, mid, t / 0.62) if t <= 0.62 else ui_mix(mid, low, (t - 0.62) / 0.38)
+        for x in range(width):
+            px[x, y] = col
+    rnd = random.Random(2626)
+    for _ in range(70):
+        sx = rnd.randrange(width)
+        sy = rnd.randrange(max(1, horizon - 22))
+        col = rnd.choice([UI_WHITE, UI_CYAN, UI_LAV, UI_PINK])
+        px[sx, sy] = ui_alpha(col, rnd.randint(120, 235))
+    # pixel sun
+    cx, cy, r = width // 5, horizon - 22, 10
+    for y in range(max(0, cy - r - 5), min(horizon, cy + r + 6)):
+        for x in range(max(0, cx - r - 5), min(width, cx + r + 6)):
+            dist = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            if dist <= r:
+                px[x, y] = ui_mix(ui_rgba("FFE9A8"), ui_rgba("FF6EC7"), dist / r)
+            elif dist <= r + 3.5:
+                px[x, y] = ui_mix(px[x, y], ui_rgba("FF8AD8"), 0.30)
+            elif dist <= r + 6.5:
+                px[x, y] = ui_mix(px[x, y], ui_rgba("FF8AD8"), 0.12)
+    # blocky clouds
+    for cx0, cy0, cw in ((14, 24, 34), (58, 40, 22), (124, 16, 40), (150, 48, 26), (214, 30, 30)):
+        for x in range(cx0, min(width, cx0 + cw)):
+            for dy in range(3):
+                px[x, cy0 + dy] = ui_mix(px[x, cy0 + dy], ui_rgba("F4EEFF"), 0.16)
+        for x in range(cx0 + 5, min(width, cx0 + cw - 5)):
+            px[x, cy0 - 1] = ui_mix(px[x, cy0 - 1], ui_rgba("F4EEFF"), 0.16)
+            px[x, cy0 + 3] = ui_mix(px[x, cy0 + 3], ui_rgba("F4EEFF"), 0.10)
+    # far hills
+    far = ui_rgba("3A1F63")
+    far_hi = ui_rgba("5B2F8E")
+    for x in range(width):
+        h = int(horizon - 16 + 9 * math.sin(x * 0.040 + 1.1) + 5 * math.sin(x * 0.13 + 0.3))
+        for y in range(max(0, h), horizon + 1):
+            px[x, y] = far
+        px[x, max(0, h)] = far_hi
+        if h + 1 < horizon:
+            px[x, h + 1] = ui_mix(far, far_hi, 0.35)
+    # near hills
+    near = ui_rgba("281445")
+    near_hi = ui_rgba("43246E")
+    for x in range(width):
+        h = int(horizon - 7 + 6 * math.sin(x * 0.075 + 0.5) + 3 * math.sin(x * 0.21))
+        for y in range(max(0, h), horizon + 1):
+            px[x, y] = near
+        px[x, max(0, h)] = near_hi
+    # ground blocks
+    for y in range(horizon, height):
+        dy = y - horizon
+        for x in range(width):
+            if dy == 0:
+                col = c("#63D69A")
+            elif dy == 1:
+                col = c("#3DA474")
+            elif dy == 2:
+                col = c("#2B7857")
+            else:
+                col = c("#3A2A4C") if ((x // 16) + ((y - horizon) // 8)) % 2 == 0 else c("#332442")
+                if (x % 16 == 0) or ((y - horizon) % 8 == 0):
+                    col = c("#2A1C38")
+                elif (x * 7 + y * 13) % 29 == 0:
+                    col = c("#47325C")
+            px[x, y] = col
+    # small blocky tree on the left horizon
+    tx, ty = width // 9, horizon - 34
+    for y in range(ty + 12, horizon + 2):
+        for x in range(tx + 4, tx + 8):
+            px[x, y] = c("#3A2440") if x > tx + 4 else c("#513257")
+    for dy, half in ((0, 4), (1, 6), (2, 8), (3, 9), (4, 9), (5, 9), (6, 8), (7, 8), (8, 7), (9, 6), (10, 5), (11, 4)):
+        for x in range(tx + 6 - half, tx + 6 + half):
+            if 0 <= x < width and ty + dy < horizon:
+                shade = c("#3C9A76") if (x + dy) % 5 not in (0, 1) else c("#2C7A5B")
+                if dy <= 2 and (x + dy) % 3 == 0:
+                    shade = c("#5DCB96")
+                px[x, ty + dy] = shade
+    return img
+
+
+def _mock_font(size: int) -> ImageFont.ImageFont:
+    font_dir = Path(__file__).resolve().parent / "fonts"
+    try:
+        return ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), size)
+    except OSError:
+        return ImageFont.load_default()
+
+
+def _mock_text(dst: Image.Image, x: int, top: int, text: str, font, color: Color | None = None,
+               grad: tuple[Color, Color] | None = None, shadow: bool = True) -> int:
+    """Draw one mock-up text line. `top` is the top of the uppercase glyphs."""
+    mask = Image.new("L", (max(1, int(font.getlength(text)) + 2), 20), 0)
+    ImageDraw.Draw(mask).text((0, 0), text, font=font, fill=255)
+    w, h = mask.size
+    draw_y = top - 2
+    if shadow:
+        sh = mask.point(lambda a: int(a * 0.68))
+        dst.paste((10, 5, 20, 255), (x + 1, draw_y + 1), sh)
+    if grad is not None:
+        fill = Image.new("RGBA", (w, h))
+        fp = fill.load()
+        for xx in range(w):
+            col = ui_mix(grad[0], grad[1], xx / max(1, w - 1))
+            for yy in range(h):
+                fp[xx, yy] = col
+        dst.paste(fill, (x, draw_y), mask)
+    else:
+        dst.paste(color if color is not None else UI_WHITE, (x, draw_y), mask)
+    return int(round(font.getlength(text)))
+
+
+def _mock_icon(icons: Image.Image, idx: int) -> Image.Image:
+    gx = (idx % ICON_COLS) * ICON_CELL_W
+    gy = (idx // ICON_COLS) * ICON_CELL_H
+    return icons.crop((gx, gy, gx + ICON_CELL_W, gy + ICON_CELL_H))
+
+
+def _mock_finalize(scene: Image.Image, title: str, subtitle: str, badge: str) -> Image.Image:
+    scale = 3
+    scaled = scene.resize((scene.width * scale, scene.height * scale), Image.Resampling.NEAREST)
+    bar_h = 92
+    out = Image.new("RGBA", (scaled.width, scaled.height + bar_h), c("#120C24"))
+    out.alpha_composite(scaled, (0, 0))
+    d = ImageDraw.Draw(out)
+    font_dir = Path(__file__).resolve().parent / "fonts"
+    try:
+        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 14)
+        sub_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 24)
+        badge_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 8)
+    except OSError:
+        title_font = sub_font = badge_font = ImageFont.load_default()
+    y0 = scaled.height
+    for x in range(scaled.width):
+        d.line((x, y0, x, y0 + 3), fill=ui_mix(UI_PURPLE, UI_PINK, x / max(1, scaled.width - 1)))
+    d.text((24, y0 + 18), title, font=title_font, fill=UI_WHITE)
+    d.text((24, y0 + 46), subtitle, font=sub_font, fill=UI_MUTED)
+    bb = d.textbbox((0, 0), badge, font=badge_font)
+    bw = bb[2] - bb[0]
+    bx1 = scaled.width - 24
+    bx0 = bx1 - bw - 28
+    d.rounded_rectangle((bx0, y0 + 22, bx1, y0 + 54), radius=8, fill=c("#1D1238"), outline=UI_PURPLE, width=2)
+    d.text((bx0 + 14, y0 + 32), badge, font=badge_font, fill=UI_LAV)
+    return out
+
+
+def make_sonion_scoreboard_preview(logo: Image.Image, divider: Image.Image, icons: Image.Image) -> Image.Image:
+    W, H = 300, 196
+    scene = _mock_scene(W, H, horizon=120)
+    content_w = 129
+    # Vanilla 26.2 sidebar geometry: panel = text width + 4 px (2 px padding per
+    # side); title strip 9 rows at alpha 0.4 above the body at alpha 0.3; sidebar
+    # lines 9 px apart; title text 9 px above line 0, logo glyph 6 px above the
+    # title text line (5 px above the strip) and 22 px below it.
+    n_lines = 14
+    panel_w = content_w + 4
+    panel_x = W - panel_w - 8
+    cx = panel_x + 2
+    strip_top = 28
+    r = strip_top + 10
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    od.rectangle((panel_x, strip_top, panel_x + panel_w - 1, r - 2), fill=(0, 0, 0, 102))
+    od.rectangle((panel_x, r - 1, panel_x + panel_w - 1, r + n_lines * 9 - 1), fill=(0, 0, 0, 77))
+    scene = Image.alpha_composite(scene, overlay)
+    line_y = lambda i: r + i * 9
+    scene.alpha_composite(logo, (cx, r - 15))
+    font_num = _mock_font(13)
+
+    def row(i: int, icon_idx: int, label: str, value: str, value_col: Color, label_col: Color | None = None, label_grad=None, bold=False):
+        base_y = line_y(i)
+        scene.alpha_composite(_mock_icon(icons, icon_idx), (cx + 4, base_y))
+        if label:
+            _mock_text(scene, cx + 22, base_y, label, font_num, color=label_col, grad=label_grad)
+            if bold:
+                # VT323 has no bold face, so draw the label again 1 px to the right.
+                mask = Image.new("L", (max(1, int(font_num.getlength(label)) + 2), 20), 0)
+                ImageDraw.Draw(mask).text((0, 0), label, font=font_num, fill=255)
+                w, h = mask.size
+                fill = Image.new("RGBA", (w, h))
+                fp = fill.load()
+                grad = label_grad or (label_col or UI_WHITE, label_col or UI_WHITE)
+                for xx in range(w):
+                    col = ui_mix(grad[0], grad[1], xx / max(1, w - 1))
+                    for yy in range(h):
+                        fp[xx, yy] = col
+                scene.paste(fill, (cx + 23, base_y - 2), mask)
+        if value:
+            vw = int(round(font_num.getlength(value)))
+            _mock_text(scene, cx + content_w - vw, base_y, value, font_num, color=value_col)
+
+    row(2, 8, "29/12/2026", "14:32", UI_GOLD, label_col=UI_LAV)
+    row(3, 0, "lolzbacon", "", UI_WHITE, label_col=UI_WHITE)
+    stat_grad = (UI_PURPLE, UI_PINK)
+    row(5, 1, "RANK", "Bronze", UI_GOLD, label_grad=stat_grad, bold=True)
+    row(6, 2, "GROUP", "owner", c("#FFB1E3"), label_grad=stat_grad, bold=True)
+    row(7, 3, "BALANCE", "$12,345", UI_GREEN, label_grad=stat_grad, bold=True)
+    row(8, 4, "ONLINE", "5", UI_CYAN, label_grad=stat_grad, bold=True)
+    row(9, 5, "STAFF", "5", c("#FF9A62"), label_grad=stat_grad, bold=True)
+    row(10, 6, "WORLD", "world", c("#5BD68A"), label_grad=stat_grad, bold=True)
+    row(11, 7, "PING", "24ms", c("#7FA8FF"), label_grad=stat_grad, bold=True)
+    scene.alpha_composite(divider, (cx, line_y(12)))
+    row(13, 11, "Thanks for playing!", "", c("#FF8AD8"), label_col=c("#FF8AD8"))
+    return _mock_finalize(
+        scene,
+        "SONION MC SIDEBAR",
+        "Mock-up: TAB sidebar with the sonion:ui font (logo, icons, divider).",
+        "tab/config.yml",
+    )
+
+
+def make_sonion_hotbar_preview(sprites: dict[str, Image.Image], hud: dict[str, Image.Image]) -> Image.Image:
+    W, H = 300, 136
+    scene = _mock_scene(W, H, horizon=80)
+    hot = hud["hotbar"]
+    sel = hud["selection"]
+    off_l = hud["offhand_left"]
+    xp_bg, xp_prog = hud["xp_bg"], hud["xp_prog"]
+    hx = (W - 182) // 2
+    hy = H - 24
+    scene.alpha_composite(xp_bg, (hx, hy - 7))
+    scene.alpha_composite(xp_prog.crop((0, 0, 148, 5)), (hx, hy - 7))
+    for i in range(10):
+        hx0 = hx + 1 + i * 8
+        for yy, line in enumerate(MOCK_HEART):
+            for xx, ch in enumerate(line):
+                if ch in MOCK_HEART_PAL:
+                    scene.putpixel((hx0 + xx, hy - 20 + yy), MOCK_HEART_PAL[ch])
+        dx0 = hx + 182 - 9 - i * 8
+        for yy, line in enumerate(MOCK_DRUMSTICK):
+            for xx, ch in enumerate(line):
+                if ch in MOCK_DRUM_PAL:
+                    scene.putpixel((dx0 + xx, hy - 20 + yy), MOCK_DRUM_PAL[ch])
+    font_lvl = _mock_font(14)
+    lvl = "27"
+    lw = int(round(font_lvl.getlength(lvl)))
+    _mock_text(scene, hx + 91 - lw // 2, hy - 21, lvl, font_lvl, color=UI_GREEN)
+    scene.alpha_composite(hot, (hx, hy))
+    scene.alpha_composite(sel, (hx - 1 + 4 * 20, hy - 1))
+    ox = hx - 29
+    scene.alpha_composite(off_l, (ox, hy - 1))
+    slots = ["burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese", "cheese_helmet", "cheese_chestplate", "cheese_leggings", "cheese_boots"]
+    for i, key in enumerate(slots):
+        icon = sprites[key].resize((16, 16), Image.Resampling.LANCZOS)
+        scene.alpha_composite(icon, (hx + 3 + 20 * i, hy + 3))
+    scene.alpha_composite(sprites["block_of_cheese"].resize((16, 16), Image.Resampling.LANCZOS), (ox + 3, hy + 3))
+    return _mock_finalize(
+        scene,
+        "SONION MC HOTBAR",
+        "Mock-up with the pack HUD sprites and all 9 Tasty Treats items.",
+        "Tasty Treats pack",
+    )
+
+
 def main() -> None:
     ITEM_DIR.mkdir(parents=True, exist_ok=True)
     DOCS.mkdir(parents=True, exist_ok=True)
@@ -1425,13 +2662,18 @@ def main() -> None:
     write_cheese_equipment_json()
     tiles = make_menu_tiles()
     write_menu_tiles(tiles)
+    write_cheese_block_assets(make_cheese_block_textures())
     icon = make_icon(sprites)
     icon.save(PACK / "pack.png")
     preview = make_preview(sprites)
     preview.save(DOCS / "preview.png")
     gui_preview = make_gui_preview(tiles, sprites)
     gui_preview.save(DOCS / "gui_preview.png")
-    print("Wrote textures, worn armor layers, equipment asset, menu tiles, pack icon, preview and GUI mock-up.")
+    logo, divider, icons = write_sonion_font_assets()
+    hud = make_sonion_hud_textures()
+    make_sonion_scoreboard_preview(logo, divider, icons).save(DOCS / "sonion_scoreboard_preview.png")
+    make_sonion_hotbar_preview(sprites, hud).save(DOCS / "sonion_hotbar_preview.png")
+    print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, hotbar HUD sprites and Sonion mock-ups.")
 
 
 if __name__ == "__main__":
