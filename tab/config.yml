@@ -3,7 +3,8 @@
 # ALSO copy tab/groups.yml to plugins/TAB/groups.yml: the tab list names (star +
 # group + player) come from groups.yml, not from this file.
 # The <font:sonion:ui> glyphs (logo, icons, divider) need the Tasty Treats resource pack.
-# Same keys and config-version as your original config; only visual values changed.
+# Same keys and config-version as your original config, plus one removal: the ignored
+# tablist-name-formatting.format key was dropped (tab list names come from groups.yml).
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Header-&-Footer
 header-footer:

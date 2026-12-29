@@ -2520,24 +2520,26 @@ def _paint_inv_panel(cv: Canvas, w: int, h: int) -> None:
             cv.p(x, y, col)
 
 
-def _paint_inv_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
-    """18x18 slot in the hotbar cell style. The 16x16 item window is (x0+1..x0+16, y0+1..y0+16)."""
+def _paint_slot_cell(cv: Canvas, x0: int, y0: int, hue_at, top, bottom, light) -> None:
+    """18x18 slot in the hotbar cell style: a hue rim from hue_at(gx) and an opaque dark vertical
+    gradient interior (16x16 item window at x0+1..x0+16, y0+1..y0+16). `light` is the rim and top
+    highlight color for the slot palette."""
     for ly in range(18):
         for lx in range(18):
             gx, gy = x0 + lx, y0 + ly
-            hue = _inv_hue(gx, w)
+            hue = hue_at(gx)
             if 1 <= lx <= 16 and 1 <= ly <= 16:
                 if (lx, ly) in ((1, 1), (16, 1), (1, 16), (16, 16)):
                     col = ui_mix(hue, UI_INK, 0.35 if ly == 1 else 0.55)
                 else:
                     t = (ly - 1) / 15.0
-                    base = ui_mix(INV_SLOT_TOP, INV_SLOT_BOT, t)
+                    base = ui_mix(top, bottom, t)
                     if ly == 1:
-                        base = ui_mix(base, UI_WHITE, 0.12)
+                        base = ui_mix(base, light, 0.14)
                     elif ly == 16:
                         base = ui_mix(base, UI_INK, 0.30)
                     elif lx == 1 and ly < 9:
-                        base = ui_mix(base, UI_WHITE, 0.05)
+                        base = ui_mix(base, light, 0.06)
                     elif lx == 16:
                         base = ui_mix(base, UI_INK, 0.12)
                     col = ui_alpha(base, 255)
@@ -2548,14 +2550,19 @@ def _paint_inv_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
             elif ly == 17 and lx in (0, 17):
                 col = ui_mix(hue, UI_INK, 0.55)
             elif ly == 0:
-                col = ui_mix(hue, UI_WHITE, 0.55)
+                col = ui_mix(hue, UI_WHITE, 0.53)
             elif ly == 17:
                 col = ui_mix(hue, UI_INK, 0.55)
             elif lx == 0:
-                col = ui_mix(hue, UI_WHITE, 0.36 if ly < 9 else 0.14)
+                col = ui_mix(hue, UI_WHITE, 0.34 if ly < 9 else 0.13)
             else:  # lx == 17
-                col = ui_mix(hue, UI_INK, 0.52)
+                col = ui_mix(hue, UI_INK, 0.50)
             cv.p(gx, gy, col)
+
+
+def _paint_inv_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
+    """Standard inventory slot in the hotbar cell palette."""
+    _paint_slot_cell(cv, x0, y0, lambda gx: _inv_hue(gx, w), INV_SLOT_TOP, INV_SLOT_BOT, UI_WHITE)
 
 
 def _paint_hotbar_tray(cv: Canvas, x0: int, y0: int, w: int) -> None:
@@ -2612,8 +2619,7 @@ def _paint_framed_window(cv: Canvas, x0: int, y0: int, x1: int, y1: int, w: int,
         for x in range(x0, x1 + 1):
             if (x, y) not in inside:
                 continue
-            gx, gy = x, y
-            hue = _inv_hue(gx, w)
+            hue = _inv_hue(x, w)
             layer = layers.get((x, y))
             if layer == 1:
                 col = UI_INK
@@ -2651,9 +2657,7 @@ def _paint_framed_window(cv: Canvas, x0: int, y0: int, x1: int, y1: int, w: int,
                         col = ui_mix(col, UI_INK, 0.45)
                     elif layers.get((x, y + 1)) == 2:
                         col = ui_mix(col, UI_PURPLE, 0.10)
-            if layer is not None and layer >= 2:
-                col = ui_alpha(col, 255)
-            cv.p(gx, gy, col)
+            cv.p(x, y, col)
 
 
 def _paint_crafting_arrow(cv: Canvas, x0: int, y0: int) -> None:
@@ -2684,42 +2688,9 @@ def _paint_crafting_arrow(cv: Canvas, x0: int, y0: int) -> None:
                 cv.p(x0 + lx, y0 + ly, UI_INK)
 
 
-def _paint_scroll_track(cv: Canvas, w: int) -> None:
-    _paint_framed_window(cv, 174, 17, 187, 128, w, highlight=False)
-
-
-def _paint_destroy_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
+def _paint_destroy_slot(cv: Canvas, x0: int, y0: int) -> None:
     """18x18 destroy-item slot (creative hotbar tab) in rose, with a bright X (vanilla 26.2 footprint)."""
-    hue = c("#FF4D7E")
-    for ly in range(18):
-        for lx in range(18):
-            gx, gy = x0 + lx, y0 + ly
-            if 1 <= lx <= 16 and 1 <= ly <= 16:
-                if (lx, ly) in ((1, 1), (16, 1), (1, 16), (16, 16)):
-                    col = ui_mix(hue, UI_INK, 0.45)
-                else:
-                    t = (ly - 1) / 15.0
-                    base = ui_mix(ui_rgba("4A1230"), ui_rgba("260A1C"), t)
-                    if ly == 1:
-                        base = ui_mix(base, c("#FF8AAE"), 0.18)
-                    elif ly == 16:
-                        base = ui_mix(base, UI_INK, 0.30)
-                    col = base
-                cv.p(gx, gy, col)
-                continue
-            if ly == 0 and lx in (0, 17):
-                col = ui_mix(hue, UI_INK, 0.40)
-            elif ly == 17 and lx in (0, 17):
-                col = ui_mix(hue, UI_INK, 0.60)
-            elif ly == 0:
-                col = ui_mix(hue, UI_WHITE, 0.50)
-            elif ly == 17:
-                col = ui_mix(hue, UI_INK, 0.55)
-            elif lx == 0:
-                col = ui_mix(hue, UI_WHITE, 0.32 if ly < 9 else 0.12)
-            else:
-                col = ui_mix(hue, UI_INK, 0.50)
-            cv.p(gx, gy, col)
+    _paint_slot_cell(cv, x0, y0, lambda gx: c("#FF4D7E"), ui_rgba("4A1230"), ui_rgba("260A1C"), c("#FF8AAE"))
     for k in range(11):
         for px_, py_ in ((3 + k, 3 + k), (4 + k, 3 + k), (14 - k, 3 + k), (13 - k, 3 + k)):
             if not (3 <= px_ <= 14 and 3 <= py_ <= 13):
@@ -2746,10 +2717,20 @@ def _inv_survival_slots() -> list[tuple[int, int]]:
 
 
 def _inv_creative_slots() -> list[tuple[int, int]]:
-    """Vanilla 26.2 creative item grid (5x9) + hotbar row origins."""
+    """Vanilla 26.2 creative item tab (5x9 grid at y 17..89) + hotbar row origins."""
     slots = []
     for row in range(5):
         slots += [(8 + 18 * col, 17 + 18 * row) for col in range(9)]
+    slots += [(8 + 18 * col, 111) for col in range(9)]
+    return slots
+
+
+def _inv_creative_inventory_tab_slots() -> list[tuple[int, int]]:
+    """Vanilla 26.2 creative "Survival Inventory" (HOTBAR type) tab: 5 slots around the preview
+    window, a 3x9 grid at y 53/71/89 and the hotbar row. 41 slots; the X slot is painted separately."""
+    slots = [(53, 5), (107, 5), (34, 19), (53, 32), (107, 32)]
+    for row in range(3):
+        slots += [(8 + 18 * col, 53 + 18 * row) for col in range(9)]
     slots += [(8 + 18 * col, 111) for col in range(9)]
     return slots
 
@@ -2768,41 +2749,39 @@ def make_inventory_background() -> Image.Image:
     return cv.img
 
 
-def _make_creative_base() -> Canvas:
+def _make_creative_base(slots: list[tuple[int, int]], preview: tuple[int, int, int, int] | None = None, scroll_track: bool = True) -> Canvas:
+    """Creative background (195x136 region on a 256x256 sheet): panel, optional scrollbar track,
+    optional framed preview window, divider, hotbar tray and the given slot cells."""
     w, h = 195, 136
     cv = Canvas(256, 256)  # the client blits the 195x136 region from a 256x256 sheet
     _paint_inv_panel(cv, w, h)
-    _paint_scroll_track(cv, w)
+    if scroll_track:  # vanilla scrollbar track at x 174..187, y 17..128
+        _paint_framed_window(cv, 174, 17, 187, 128, w, highlight=False)
+    if preview is not None:
+        _paint_framed_window(cv, *preview, w, highlight=True)
     _paint_divider(cv, 8, 169, 107, w)
     _paint_hotbar_tray(cv, 8, 111, w)
-    for (x0, y0) in _inv_creative_slots():
+    for (x0, y0) in slots:
         _paint_inv_slot(cv, x0, y0, w)
     return cv
 
 
 def make_creative_tab_items() -> Image.Image:
-    return _make_creative_base().img
+    return _make_creative_base(_inv_creative_slots()).img
 
 
 def make_creative_tab_search() -> Image.Image:
-    cv = _make_creative_base()
+    cv = _make_creative_base(_inv_creative_slots())
     # vanilla 26.2 search EditBox area: 90x12 at (80, 4); the EditBox text is white on this dark field
     _paint_framed_window(cv, 80, 4, 169, 15, 195, highlight=False)
     return cv.img
 
 
 def make_creative_tab_inventory() -> Image.Image:
-    """Creative "Survival Inventory" (HOTBAR type) tab: armor/offhand slots around the preview, 3x9 + hotbar, X slot."""
-    w, h = 195, 136
-    cv = Canvas(256, 256)
-    _paint_inv_panel(cv, w, h)
-    _paint_framed_window(cv, 73, 6, 104, 48, w, highlight=True)
-    _paint_divider(cv, 8, 169, 107, w)
-    _paint_hotbar_tray(cv, 8, 111, w)
-    top_slots = [(53, 5), (107, 5), (34, 19), (53, 32), (107, 32)]
-    for (x0, y0) in top_slots + _inv_creative_slots():
-        _paint_inv_slot(cv, x0, y0, w)
-    _paint_destroy_slot(cv, 172, 111, w)
+    """Creative "Survival Inventory" (HOTBAR type) tab: no title, no scrollbar, 41 slots + X slot."""
+    # framed on the vanilla player box (73..104, 6..48); the client draws the player model on top
+    cv = _make_creative_base(_inv_creative_inventory_tab_slots(), preview=(73, 6, 104, 48), scroll_track=False)
+    _paint_destroy_slot(cv, 172, 111)
     return cv.img
 
 
@@ -3659,8 +3638,8 @@ def _mock_place_avatar(dst: Image.Image, cx: int, bottom: int, height: int) -> N
 
 
 def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str, Image.Image]) -> Image.Image:
-    """Mock-up of the survival inventory and the creative inventory drawn with the real pack textures."""
-    W, H = 404, 214
+    """Mock-up of the survival inventory and the three creative inventory screens, drawn with the real pack textures."""
+    W, H = 604, 216
     scene = Image.new("RGBA", (W, H), c("#1B1030"))
     sp = scene.load()
     for y in range(H):
@@ -3669,13 +3648,32 @@ def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str
             sp[x, y] = col
     font = _mock_font(12)
     label = c("#404040")  # vanilla container label color (-12566464)
+    cw, ch = 195, 136
 
     def put_item(x: int, y: int, key: str) -> None:
         icon = sprites[key].resize((16, 16), Image.Resampling.LANCZOS)
         scene.alpha_composite(icon, (x + 1, y + 1))
 
-    # --- Survival inventory (left), panel at (10, 26) ---
-    sx, sy = 10, 26
+    def tab_xy(side: str, idx: int, cx: int, cy: int) -> tuple[int, int]:
+        """Vanilla 26.2 tab origin for column idx (1..7) relative to the panel origin."""
+        if side == "top":
+            return cx + 27 * (idx - 1), cy - 28
+        return cx + cw - 27 * (8 - idx) + 1, cy + ch - 4
+
+    def creative_screen(cx: int, cy: int, bg: str, selected: tuple[str, int], title: str | None) -> None:
+        """Unselected tabs, then panel, then the selected tab on top, in client draw order; panel at (cx, cy)."""
+        for idx in range(1, 8):
+            for side in ("top", "bottom"):
+                if (side, idx) != selected:
+                    scene.alpha_composite(inv[f"tab_{side}_unselected_{idx}"], tab_xy(side, idx, cx, cy))
+        scene.alpha_composite(inv[bg], (cx, cy))
+        side, idx = selected
+        scene.alpha_composite(inv[f"tab_{side}_selected_{idx}"], tab_xy(side, idx, cx, cy))
+        if title is not None:
+            _mock_text(scene, cx + 8, cy + 6, title, font, color=label, shadow=False)
+
+    # --- Survival inventory (left), panel at (8, 26) ---
+    sx, sy = 8, 26
     scene.alpha_composite(inv["inventory"], (sx, sy))
     _mock_text(scene, sx + 97, sy + 6, "Crafting", font, color=label, shadow=False)
     _mock_place_avatar(scene, sx + 50, sy + 75, 54)
@@ -3693,24 +3691,34 @@ def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str
     for i, key in enumerate(("burger", "grilled_cheese", "orange_juice")):
         put_item(sx + 7 + 18 * i, sy + 141, key)
 
-    # --- Creative inventory (right), panel at (206, 44); selected top tab = 2 ---
-    cx, cy = 206, 44
-    cw, ch = 195, 136
-    for idx in range(1, 8):
-        scene.alpha_composite(inv[f"tab_top_unselected_{idx}"], (cx + 27 * (idx - 1), cy - 28))
-        scene.alpha_composite(inv[f"tab_bottom_unselected_{idx}"], (cx + cw - 27 * (8 - idx) + 1, cy + ch - 4))
-    scene.alpha_composite(inv["tab_items"], (cx, cy))
-    scene.alpha_composite(inv["tab_top_selected_2"], (cx + 27, cy - 28))  # drawn on top of the panel, like the client
-    scene.alpha_composite(inv["scroller"], (cx + 175, cy + 18))
-    _mock_text(scene, cx + 8, cy + 6, "Building Blocks", font, color=label, shadow=False)
+    # --- Creative item tab (middle), panel at (194, 44); selected top tab = 2 ---
+    ix, iy = 194, 44
+    creative_screen(ix, iy, "tab_items", ("top", 2), "Building Blocks")
+    scene.alpha_composite(inv["scroller"], (ix + 175, iy + 18))
     for i, key in enumerate(("burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese", "cheese_helmet", "cheese_chestplate", "cheese_leggings", "cheese_boots")):
-        put_item(cx + 8 + 18 * i, cy + 17, key)
+        put_item(ix + 8 + 18 * i, iy + 17, key)
     for i, key in enumerate(("burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese")):
-        put_item(cx + 8 + 18 * i, cy + 111, key)
+        put_item(ix + 8 + 18 * i, iy + 111, key)
+
+    # --- Creative "Survival Inventory" tab (right), panel at (396, 44); selected bottom tab = 7, no title, no scroller ---
+    hx, hy = 396, 44
+    creative_screen(hx, hy, "tab_inventory", ("bottom", 7), None)
+    _mock_place_avatar(scene, hx + 89, hy + 47, 40)
+    put_item(hx + 53, hy + 5, "cheese_helmet")
+    put_item(hx + 107, hy + 5, "cheese_chestplate")
+    put_item(hx + 34, hy + 19, "block_of_cheese")
+    put_item(hx + 53, hy + 32, "cheese_leggings")
+    put_item(hx + 107, hy + 32, "cheese_boots")
+    for i, key in enumerate(grid_row0):
+        put_item(hx + 8 + 18 * i, hy + 53, key)
+    put_item(hx + 8, hy + 71, "cheese_leggings")
+    put_item(hx + 26, hy + 71, "cheese_boots")
+    for i, key in enumerate(("burger", "grilled_cheese", "orange_juice", "mozzarella_sticks", "block_of_cheese")):
+        put_item(hx + 8 + 18 * i, hy + 111, key)
     return _mock_finalize(
         scene,
         "SONION MC INVENTORIES",
-        "Mock-up: survival inventory + creative tab, drawn with the pack textures.",
+        "Mock-up: survival inventory, creative item tab and creative Survival Inventory tab, drawn with the pack textures.",
         "Tasty Treats pack",
     )
 
