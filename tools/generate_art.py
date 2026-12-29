@@ -2326,6 +2326,63 @@ def make_attack_indicator_textures() -> tuple[Image.Image, Image.Image]:
     return bg.img, prog.img
 
 
+_XHAIR_ATTACK_MASK = [
+    "...#............",
+    "################",
+    "##############..",
+    "...#............",
+]
+
+
+# The HUD blits the crosshair attack indicator with RenderPipelines.CROSSHAIR,
+# which blends with BlendFunction.INVERT: out = raw + scene - 2 * raw * scene
+# per color channel (transparent pixels are discarded). These raw colors are
+# tuned for that blend, not for how the PNGs look on their own: the opaque
+# purple silhouette, a mid-tone gold hilt that stays gold on dark scenes, a
+# purple-to-pink blade edge with a near-white core, and a pale pink plus.
+_XHAIR_BG = c("#241A3D")
+
+
+def make_crosshair_attack_indicator_textures() -> tuple[Image.Image, Image.Image, Image.Image]:
+    """26.2 crosshair attack indicator: a 16x4 mini sword below the crosshair.
+
+    Vanilla masks and draw behavior were taken from the 26.2 client: the
+    background is blitted at 16x4, the progress sprite is cropped from the left
+    (scale * 17 columns), and the 16x16 full sprite (same sword plus a plus mark
+    at rows 4-6) is shown when the attack is charged on a target in range.
+    """
+    bg = Canvas(16, 4)
+    prog = Canvas(16, 4)
+    grip_light = c("#9E8561")
+    grip_dark = c("#705C47")
+    guard = c("#C7AD85")
+    guard_edge = c("#806B57")
+    edge_a, edge_b = UI_PURPLE, UI_PINK
+    core_a, core_b = c("#F2D8FF"), c("#FFE8F8")
+    white = c("#FFFFFF")
+    for y, line in enumerate(_XHAIR_ATTACK_MASK):
+        for x, ch in enumerate(line):
+            if ch != "#":
+                continue
+            bg.p(x, y, _XHAIR_BG)
+            if x < 3:
+                prog.p(x, y, grip_light if x in (0, 2) else grip_dark)
+            elif x == 3:
+                prog.p(x, y, guard if y in (1, 2) else guard_edge)
+            elif y == 1:
+                prog.p(x, y, ui_mix(edge_a, edge_b, (x - 4) / 11.0))
+            else:  # blade body, row 2 cols 4..13
+                col = ui_mix(core_a, core_b, (x - 4) / 9.0)
+                prog.p(x, y, ui_mix(col, white, 0.55 if x >= 6 else 0.25))
+    full = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    full.alpha_composite(prog.img, (0, 0))
+    # Bright tip glint and pale pink plus below the sword when fully charged.
+    full.putpixel((15, 1), c("#FFF4FE"))
+    for px, py in ((8, 4), (7, 5), (8, 5), (9, 5), (8, 6)):
+        full.putpixel((px, py), c("#FFE0F7"))
+    return bg.img, prog.img, full
+
+
 def make_sonion_hud_textures() -> dict[str, Image.Image]:
     HUD_SPRITE_DIR.mkdir(parents=True, exist_ok=True)
     hotbar = make_hotbar_texture()
@@ -2341,12 +2398,19 @@ def make_sonion_hud_textures() -> dict[str, Image.Image]:
     atk_bg, atk_prog = make_attack_indicator_textures()
     atk_bg.save(HUD_SPRITE_DIR / "hotbar_attack_indicator_background.png")
     atk_prog.save(HUD_SPRITE_DIR / "hotbar_attack_indicator_progress.png")
+    xhair_bg, xhair_prog, xhair_full = make_crosshair_attack_indicator_textures()
+    xhair_bg.save(HUD_SPRITE_DIR / "crosshair_attack_indicator_background.png")
+    xhair_prog.save(HUD_SPRITE_DIR / "crosshair_attack_indicator_progress.png")
+    xhair_full.save(HUD_SPRITE_DIR / "crosshair_attack_indicator_full.png")
     return {
         "hotbar": hotbar,
         "selection": selection,
         "offhand_left": offhand,
         "xp_bg": xp_bg,
         "xp_prog": xp_prog,
+        "xhair_bg": xhair_bg,
+        "xhair_prog": xhair_prog,
+        "xhair_full": xhair_full,
     }
 
 
@@ -2637,6 +2701,115 @@ def make_sonion_hotbar_preview(sprites: dict[str, Image.Image], hud: dict[str, I
     )
 
 
+def _invert_blit(scene: Image.Image, sprite: Image.Image, x: int, y: int) -> None:
+    """Draw a sprite like the 26.2 CROSSHAIR pipeline (BlendFunction.INVERT).
+
+    out = raw + scene - 2 * raw * scene per channel; pixels with alpha 0 are
+    skipped by the shader, so they leave the scene unchanged.
+    """
+    px = scene.load()
+    for sy in range(sprite.height):
+        for sx in range(sprite.width):
+            r, g, b, a = sprite.getpixel((sx, sy))
+            if a == 0:
+                continue
+            dx, dy = x + sx, y + sy
+            if not (0 <= dx < scene.width and 0 <= dy < scene.height):
+                continue
+            dr, dg, db, _ = px[dx, dy]
+            px[dx, dy] = (
+                min(255, r + dr - (2 * r * dr + 127) // 255),
+                min(255, g + dg - (2 * g * dg + 127) // 255),
+                min(255, b + db - (2 * b * db + 127) // 255),
+                255,
+            )
+
+
+def _mock_crosshair() -> Image.Image:
+    img = Image.new("RGBA", (15, 15), (0, 0, 0, 0))
+    for i in range(15):
+        img.putpixel((i, 7), (255, 255, 255, 255))
+        img.putpixel((7, i), (255, 255, 255, 255))
+    return img
+
+
+def _xhair_tile(kind: str, w: int, h: int) -> Image.Image:
+    rnd = random.Random(kind)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    px = img.load()
+    if kind == "day":
+        for y in range(h):
+            for x in range(w):
+                px[x, y] = tuple(round(a + (b - a) * y / (h - 1)) for a, b in zip((92, 142, 250), (164, 204, 255))) + (255,)
+        for x in range(8, 34):
+            for y in (13, 14, 15):
+                px[x, y] = ui_mix(px[x, y], (245, 247, 255, 255), 0.75)
+        for x in range(52, 84):
+            for y in (36, 37, 38):
+                px[x, y] = ui_mix(px[x, y], (245, 247, 255, 255), 0.6)
+    elif kind == "cloud":
+        for y in range(h):
+            for x in range(w):
+                c0 = 240 if (x + y * 2) % 23 else 226
+                px[x, y] = (c0, c0, min(255, c0 + 5), 255)
+    elif kind == "grass":
+        for y in range(h):
+            for x in range(w):
+                v = rnd.choice((0, 0, 0, 8, -10))
+                px[x, y] = (91 + v, 154 + v, 51 + v // 2, 255)
+        for _ in range(26):
+            tx, ty = rnd.randrange(w - 2), rnd.randrange(h - 3)
+            for dxx, dyy in ((0, 0), (1, -1), (2, 0), (1, 0)):
+                px[tx + dxx, ty + dyy] = (72 + rnd.randrange(-6, 8), 136 + rnd.randrange(-8, 8), 42, 255)
+    elif kind == "dusk":
+        for y in range(h):
+            t = y / (h - 1)
+            for x in range(w):
+                px[x, y] = (round(66 + 120 * t), round(44 + 54 * t), round(116 + 50 * t), 255)
+    elif kind == "night":
+        for y in range(h):
+            for x in range(w):
+                px[x, y] = (18, 18, 42, 255)
+        for _ in range(16):
+            px[rnd.randrange(w), rnd.randrange(h - 12)] = (215, 220, 255, 255)
+    else:  # nether
+        for y in range(h):
+            for x in range(w):
+                v = rnd.choice((-8, 0, 0, 6))
+                px[x, y] = (88 + v, 30 + v // 2, 26 + v // 2, 255)
+    return img
+
+
+def make_sonion_crosshair_preview(hud: dict[str, Image.Image]) -> Image.Image:
+    W, H = 300, 136
+    scene = Image.new("RGBA", (W, H), c("#120C24"))
+    bg = hud["xhair_bg"]
+    prog = hud["xhair_prog"]
+    full = hud["xhair_full"]
+    tile_w, tile_h = 90, 57
+    scenes = (("day", 9, False), ("cloud", 0, True), ("grass", 12, False), ("dusk", 0, True), ("night", 6, False), ("nether", 0, True))
+    cross = _mock_crosshair()
+    for i, (kind, cols, ready) in enumerate(scenes):
+        tx = 9 + (i % 3) * (tile_w + 6)
+        ty = 8 + (i // 3) * (tile_h + 6)
+        scene.alpha_composite(_xhair_tile(kind, tile_w, tile_h), (tx, ty))
+        cx, cy = tx + tile_w // 2, ty + 24
+        _invert_blit(scene, cross, cx - 7, cy - 7)
+        ix, iy = cx - 8, cy + 9
+        if ready:
+            _invert_blit(scene, full, ix, iy)
+        else:
+            _invert_blit(scene, bg, ix, iy)
+            if cols:
+                _invert_blit(scene, prog.crop((0, 0, cols, 4)), ix, iy)
+    return _mock_finalize(
+        scene,
+        "SONION MC CROSSHAIR ATTACK",
+        "Mock-up: crosshair + attack sword on 6 scenes, 26.2 invert blend.",
+        "Tasty Treats pack",
+    )
+
+
 def main() -> None:
     ITEM_DIR.mkdir(parents=True, exist_ok=True)
     DOCS.mkdir(parents=True, exist_ok=True)
@@ -2673,7 +2846,8 @@ def main() -> None:
     hud = make_sonion_hud_textures()
     make_sonion_scoreboard_preview(logo, divider, icons).save(DOCS / "sonion_scoreboard_preview.png")
     make_sonion_hotbar_preview(sprites, hud).save(DOCS / "sonion_hotbar_preview.png")
-    print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, hotbar HUD sprites and Sonion mock-ups.")
+    make_sonion_crosshair_preview(hud).save(DOCS / "sonion_crosshair_preview.png")
+    print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, HUD sprites and Sonion mock-ups.")
 
 
 if __name__ == "__main__":

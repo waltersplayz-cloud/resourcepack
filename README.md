@@ -4,17 +4,17 @@ Custom foods and the best armor set for a **Paper 26.2** server: **Burger**, **O
 
 Every food and every armor piece has a **crafting recipe**, and **`/customfoods` opens a custom chest menu** with all nine items, their recipes, and one-click giving.
 
-The same resource pack and TAB config also give the server a **Sonion MC** look: a logo-banner sidebar with custom icons, a themed tab list, header and footer, and a purple/pink hotbar HUD. See [Sonion MC sidebar, tab list and hotbar](#sonion-mc-sidebar-tab-list-and-hotbar).
+The same resource pack and TAB config also give the server a **Sonion MC** look: a logo-banner sidebar with custom icons, a themed tab list, header and footer, and a purple/pink hotbar and crosshair HUD. See [Sonion MC sidebar, tab list and hotbar](#sonion-mc-sidebar-tab-list-and-hotbar).
 
 ![Tasty Treats preview](docs/preview.png)
 
 ## Download
 
-> **You need BOTH files for the full experience.** The resource pack draws the five foods, the placed cheese block in its 7 bite stages, and the four Cheese Armor pieces, including the worn armor texture. It also adds the Sonion MC sidebar font and hotbar HUD sprites. The Paper 26.2 plugin makes them custom foods, a placeable cake-like cheese block, and armor with names, lore, 3-minute effects, armor stats, and the set bonus. The plugin uses the Paper API and does **not** run on plain Spigot or Bukkit.
+> **You need BOTH files for the full experience.** The resource pack draws the five foods, the placed cheese block in its 7 bite stages, and the four Cheese Armor pieces, including the worn armor texture. It also adds the Sonion MC sidebar font and hotbar/crosshair HUD sprites. The Paper 26.2 plugin makes them custom foods, a placeable cake-like cheese block, and armor with names, lore, 3-minute effects, armor stats, and the set bonus. The plugin uses the Paper API and does **not** run on plain Spigot or Bukkit.
 
 | File | Direct download | SHA-1 |
 | --- | --- | --- |
-| Resource pack (ZIP) | **[Download TastyTreats-ResourcePack-26.2.zip](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-ResourcePack-26.2.zip)** | `ce1f122c2f76781931cab33f3dbf74774ea8443b` |
+| Resource pack (ZIP) | **[Download TastyTreats-ResourcePack-26.2.zip](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-ResourcePack-26.2.zip)** | `3869352f936cc4b6dbdebd4a006c833e58bf419a` |
 | Paper plugin (JAR) | **[Download TastyTreats-Plugin-26.2.jar](https://github.com/waltersplayz-cloud/resourcepack/raw/main/dist/TastyTreats-Plugin-26.2.jar)** | `ca63796e265328380c6b6d3f74c328f102edef8e` |
 
 These links open the file directly, so the browser downloads it. You can also open the [repository home page](https://github.com/waltersplayz-cloud/resourcepack) and use the files in [`dist/`](dist/).
@@ -25,7 +25,7 @@ These links open the file directly, so the browser downloads it. You can also op
 
 ## Sonion MC sidebar, tab list and hotbar
 
-This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same purple/pink palette as your header. The pack carries the `sonion:ui` font (a 128×28 logo banner, a divider and 12 row icons) plus themed hotbar HUD sprites. `tab/config.yml` is a drop-in replacement for your TAB config with the same keys and `config-version: 7`.
+This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same purple/pink palette as your header. The pack carries the `sonion:ui` font (a 128×28 logo banner, a divider and 12 row icons) plus themed hotbar and crosshair HUD sprites. `tab/config.yml` is a drop-in replacement for your TAB config with the same keys and `config-version: 7`.
 
 ![Sonion MC sidebar mock-up](docs/sonion_scoreboard_preview.png)
 
@@ -34,6 +34,10 @@ This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same p
 ![Sonion MC hotbar mock-up](docs/sonion_hotbar_preview.png)
 
 *Mock-up of the hotbar HUD drawn with the pack's real HUD sprites and the 9 Tasty Treats item sprites. It is not a screenshot.*
+
+![Sonion MC crosshair attack indicator mock-up](docs/sonion_crosshair_preview.png)
+
+*Mock-up of the crosshair attack indicator (the 26.2 default) on six scenes: day sky, cloud, grass, dusk, night and nether. It uses the pack's real sprites and the client's invert blend. It is not a screenshot.*
 
 ### What changed in the TAB config
 
@@ -75,7 +79,7 @@ This adds a custom **Sonion MC** look to your TAB list and hotbar, in the same p
 
 Each 13×9 icon cell has a 2 px colored bar, a gap and a 9×9 icon, like the colored bars in your FLORA reference. In the config they are written as YAML escapes such as `"<font:sonion:ui>\uE011</font>"`. The font is defined in `resourcepack/assets/sonion/font/ui.json` and uses textures under `resourcepack/assets/sonion/textures/font/`.
 
-### Hotbar HUD sprites
+### Hotbar and crosshair HUD sprites
 
 The pack overrides these vanilla 26.2 sprites under `assets/minecraft/textures/gui/sprites/hud/`:
 
@@ -88,6 +92,25 @@ The pack overrides these vanilla 26.2 sprites under `assets/minecraft/textures/g
 | `experience_bar_progress.png` | 182×5 | Purple-to-pink gradient fill. |
 | `hotbar_attack_indicator_background.png` | 18×18 | Dark purple sword outline. |
 | `hotbar_attack_indicator_progress.png` | 18×18 | Gold-to-pink sword fill. |
+| `crosshair_attack_indicator_background.png` | 16×4 | Opaque dark purple silhouette of the small sword that sits under the crosshair. |
+| `crosshair_attack_indicator_progress.png` | 16×4 | Mid-tone gold hilt and guard, a purple-to-pink blade edge and a pale near-white core; the sword fills from the hilt as the attack charges. |
+| `crosshair_attack_indicator_full.png` | 16×16 | The same sword with a bright tip and a pale pink plus below it when the attack is fully charged. |
+
+Minecraft 26.2 sets **Attack Indicator** to **Crosshair** by default, so most players see the crosshair mini-sword. Both the Hotbar and Crosshair attack indicator settings are themed.
+
+The client draws these three sprites with the same **invert blend** as the crosshair: `result = sprite + scene − 2 × sprite × scene` for each color channel. So the sword's colors on screen change with the background, like the crosshair itself:
+
+| Background | Sword on screen |
+| --- | --- |
+| Night, caves (dark scenes) | Gold-tan hilt, orchid-to-pink blade with a pale core, pale pink plus. |
+| Grass, leaves, dirt | Muted tan hilt with a lavender-violet blade. |
+| Nether, dark red scenes | Violet blade with a pale cyan core and a pale blue plus. |
+| Dusk, purple skies | Muted rose and sage tones, close to the pale green inverted crosshair. |
+| Day sky, water | Olive-gold to amber blade with a slate hilt, matching the orange inverted crosshair. |
+| White clouds or snow | Dark blade with a green top edge, slate hilt and a dark plus. |
+| Mid-gray stone | Faint gray, like the vanilla indicator. |
+
+The raw PNG colors are chosen for this blend. If you edit these three PNGs, test them on dark, bright and mid-gray backgrounds, not only in an image viewer.
 
 ### Install the Sonion UI
 
@@ -98,7 +121,7 @@ The pack overrides these vanilla 26.2 sprites under `assets/minecraft/textures/g
 
 - **The resource pack is required** for the logo, icons, divider and the custom hotbar. Without it, the private-use glyphs show as empty boxes in the sidebar, header/footer and tab list, and the hotbar stays vanilla. Foods, armor, the menu and placed cheese work without it as before.
 - The glyphs use the Unicode private use area (`U+E000`–`U+E01B`) and the custom font `sonion:ui`. They only render inside `<font:sonion:ui>…</font>` with the pack enabled. Normal chat, signs and anvils do not use them.
-- The hotbar HUD sprites apply to every world that uses the pack: new hotbar, selection frame, offhand frames, XP bar and Hotbar attack indicator. Hearts, hunger, armor, air bubbles and the crosshair stay vanilla. The crosshair-style attack indicator (`crosshair_attack_indicator_*`, shown when a player sets Attack Indicator to Crosshair) is not changed and stays vanilla.
+- The HUD sprites apply to every world that uses the pack: new hotbar, selection frame, offhand frames, XP bar and attack indicator (both the Hotbar setting and the default Crosshair setting). Hearts, hunger, armor, air bubbles and the crosshair itself stay vanilla.
 - **Players without the resource pack see empty boxes** where the logo and icons are. The scoreboard is skipped for Bedrock players by your `%bedrock%=false` condition, but the header, footer, tab list name, player list ping label and belowname still contain the icon glyphs for every player, and Bedrock clients do not load the Java pack. If you want clean text there for packless or Bedrock players, remove the `<font:sonion:ui>…</font>` icon tags in those places.
 - The pack does not change the sidebar background box itself: in 26.2 the client draws that translucent box (title strip on top at 40% black, body at 30%). The custom look comes from the logo banner, divider, colored row bars, icons and right-aligned values.
 - The logo is drawn on the sidebar title line. It rises 5 px above the title strip (6 px above the title text line) and covers the first two lines of the sidebar, which is why lines 1–2 of the sidebar are `""`. Keep two empty lines under the title if you edit the sidebar, and keep the title as the only content on its line.
@@ -108,8 +131,8 @@ The pack overrides these vanilla 26.2 sprites under `assets/minecraft/textures/g
 - `tab/config.yml` loads as valid YAML in Python PyYAML and SnakeYAML (the loader TAB uses). All 56 MiniMessage parse checks (every header, footer, tab list, player list, belowname, scoreboard title and both halves of each `||` line) pass with Adventure MiniMessage 5.2.0 from the Paper 26.2 server libraries, and the `<font:sonion:ui>` style comes out as `"font":"sonion:ui"` in the serialized components.
 - **Live TAB 6.3.0 test on Paper 26.2 build 135 with a 26.2 bot connection:** TAB enabled (with the NMS implementation `paper_26_2`), converted config version 7 → 8, and sent the configured objects. The captured packets contained the sidebar objective title `{"font":"sonion:ui","text":"\uE000"}`, 14 sidebar lines, the right-aligned `14:32` time in a number format, the header with the logo glyph and online/staff icons, the footer with coin/ping/world/clock icons, the player list entry with the star glyph + group + player name from the `groups.yml` snippet, and the belowname objective with the star icon title and coin/trophy number format. On that test server the placeholder-dependent values (`%ds_balance%`, `%rankup_rank%`, `%objective_ds_money%`) stayed literal and TAB logged a placeholder warning for `%objective_ds_money%`, because PlaceholderAPI and the economy/rankup expansions are not installed there. Values your server already resolves were sent correctly (`%player%`, `%online%`, `%staffonline%`, `%ping%`, `%world%`, `%time%`, `%memory-used%`). TAB 6.3.0 printed two harmless conversion warnings for the newer belowname keys your v7 file does not have (`disable-condition`, `view-distance`), and one warning that `tablist-name-formatting.format` is unknown in version 8 (the key is still used by TAB versions on config-version 7; use the groups snippet on 6.3+).
 - Glyph metrics were taken from the vanilla 26.2 bitmap font code and textures: the logo uses `ascent: 13, height: 28`, the divider uses `ascent: 7, height: 7`, and the 13×9 icons use `ascent: 7, height: 9`. Line widths were measured with the vanilla 26.2 `ascii.png` advances: the logo is 129 px, the divider is 127 px, and with sample values every sidebar row is 127 px or less, so the sidebar stays 129 px wide.
-- HUD sprite sizes match the vanilla 26.2 sprites exactly (182×22 hotbar; 24×23 selection; 29×24 offhand; 182×5 XP bar; 18×18 attack indicator). The hotbar slot cells (20 px wide, x = 1 + 20·slot, rows 1–20 inside the 182×22 bar), item windows (16×16 at the same offsets), selection item window (16×16 at the same offset) and offhand frame bounds were copied from the vanilla texture layout, so items, selection and offhand align as in vanilla. The pack ZIP contains the new files and every JSON file in it is valid.
-- **Not checked in a graphical client.** The mock-ups above use the real logo, icon, divider, hotbar and item sprites, but their text is rendered with VT323 instead of Minecraft's font, and the logo-overlap spacing was calculated from the client code. The actual in-game look of the sidebar, header/footer, tab list icons, hotbar, selection glow, XP bar and attack indicator was not viewed in a normal game client. The bot connection used a Mineflayer client.
+- HUD sprite sizes match the vanilla 26.2 sprites exactly (182×22 hotbar; 24×23 selection; 29×24 offhand; 182×5 XP bar; 18×18 hotbar attack indicator; 16×4 and 16×16 crosshair attack indicator). The hotbar slot cells (20 px wide, x = 1 + 20·slot, rows 1–20 inside the 182×22 bar), item windows (16×16 at the same offsets), selection item window (16×16 at the same offset) and offhand frame bounds were copied from the vanilla texture layout, so items, selection and offhand align as in vanilla. The three crosshair sprites use the same pixel masks as the vanilla 26.2 sprites (same sword silhouette and plus mark), so the client crops and swaps them the same way. Their colors were chosen against the client's real blend: in the 26.2 client bytecode `RenderPipelines.CROSSHAIR` uses `BlendFunction.INVERT` (`raw + scene − 2·raw·scene` per channel, transparent pixels discarded), and both the preview mock-up and the color table above were rendered with that formula on test backgrounds. The pack ZIP contains the new files and every JSON file in it is valid.
+- **Not checked in a graphical client.** The mock-ups above use the real logo, icon, divider, hotbar and item sprites, but their text is rendered with VT323 instead of Minecraft's font, and the logo-overlap spacing was calculated from the client code. The actual in-game look of the sidebar, header/footer, tab list icons, hotbar, selection glow, XP bar, hotbar attack indicator and crosshair attack indicator was not viewed in a normal game client. The crosshair preview uses the real sprites and the invert formula from the client code on flat test colors, not a real world scene. The bot connection used a Mineflayer client.
 
 ## What each food does
 
@@ -210,7 +233,7 @@ Every custom item has a crafting recipe. The recipes work in the 2×2 inventory 
 - Shaped recipes can sit anywhere in a crafting table grid.
 - The recipe ids are `tastytreats:<item id>`: `block_of_cheese`, `burger`, `orange_juice`, `grilled_cheese`, `mozzarella_sticks`, `cheese_helmet`, `cheese_chestplate`, `cheese_leggings`, `cheese_boots`.
 - The recipes are added when the plugin starts and removed when the plugin stops. On startup the plugin replaces any recipe that already uses one of its ids. If a recipe cannot be registered, the server log shows a warning.
-- The resource pack is not needed to craft. It is needed only for the custom item models, the menu frame, the Sonion sidebar/tab-list glyphs and the hotbar HUD.
+- The resource pack is not needed to craft. It is needed only for the custom item models, the menu frame, the Sonion sidebar/tab-list glyphs and the HUD sprites.
 
 ## Menu GUI
 
@@ -262,7 +285,7 @@ Add these two lines to `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/waltersplayz-cloud/resourcepack/main/dist/TastyTreats-ResourcePack-26.2.zip
-resource-pack-sha1=ce1f122c2f76781931cab33f3dbf74774ea8443b
+resource-pack-sha1=3869352f936cc4b6dbdebd4a006c833e58bf419a
 ```
 
 Restart the server. Players get a resource pack prompt when they join. Add `require-resource-pack=true` only if you want to force the pack. If GitHub is slow or blocked for your players, upload the same ZIP to your own web host and change the URL.
@@ -429,12 +452,13 @@ resourcepack/                     Source resource pack: foodpack items/textures,
 tab/config.yml                    Sonion MC TAB config (config-version 7, drop-in for plugins/TAB/config.yml)
 tab/groups-snippet.yml            _DEFAULT_ tab list name snippet for TAB 6.3+ (merge into plugins/TAB/groups.yml)
 plugin/                           Maven project for the Paper 26.2 plugin
-tools/generate_art.py             Regenerates item sprites, placed cheese block models and textures, menu tiles, worn armor layers, pack icon, Sonion font glyphs, hotbar HUD sprites, and all preview images
+tools/generate_art.py             Regenerates item sprites, placed cheese block models and textures, menu tiles, worn armor layers, pack icon, Sonion font glyphs, HUD sprites, and all preview images
 tools/fonts/                      Fonts used for the preview images (SIL OFL, licenses included)
 docs/preview.png                  Preview image used for this README
 docs/gui_preview.png              Generated mock-up of the /customfoods menu (not a game screenshot)
 docs/sonion_scoreboard_preview.png  Generated mock-up of the Sonion sidebar (not a game screenshot)
 docs/sonion_hotbar_preview.png      Generated mock-up of the Sonion hotbar HUD (not a game screenshot)
+docs/sonion_crosshair_preview.png   Generated mock-up of the crosshair attack indicator (not a game screenshot)
 dist/TastyTreats-ResourcePack-26.2.zip   Ready-to-use resource pack
 dist/TastyTreats-Plugin-26.2.jar         Ready-to-use plugin
 ```
@@ -449,7 +473,7 @@ mvn -f plugin/pom.xml clean package
 
 The plugin JAR is written to `plugin/target/TastyTreats-1.3.0.jar`. The Maven build also runs the unit tests.
 
-To rebuild the item textures, placed cheese block models and textures, menu tiles, worn armor layers, equipment asset, pack icon, Sonion font glyphs, hotbar HUD sprites, and preview images:
+To rebuild the item textures, placed cheese block models and textures, menu tiles, worn armor layers, equipment asset, pack icon, Sonion font glyphs, HUD sprites, and preview images:
 
 ```bash
 python3 -m venv .venv
