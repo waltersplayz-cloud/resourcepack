@@ -208,7 +208,7 @@ public final class FoodCommand implements TabExecutor {
                 .append(Component.text(type.summary(), NamedTextColor.GRAY)));
         }
         sender.sendMessage(Component.text("Block of Cheese is placeable: put it on the ground, then right-click it to eat 7 slices like cake.", NamedTextColor.GRAY));
-        sender.sendMessage(Component.text("Oven cooking (14 dishes, from Fried Egg to Gourmet Meal)", NamedTextColor.GOLD));
+        sender.sendMessage(Component.text("Oven cooking (" + OvenRecipe.values().length + " dishes, from Fried Egg to Gourmet Meal)", NamedTextColor.GOLD));
         sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)
             .append(Component.text("Craft an Oven and a Frying Pan, place the Oven, right-click it with the Pan, then right-click the Oven to open the cooking menu and Recipe Book.", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text("Cheese Armor (wear all 4 pieces for the set bonus)", NamedTextColor.GOLD));
@@ -219,7 +219,7 @@ public final class FoodCommand implements TabExecutor {
                 .append(Component.text(piece.summary(), NamedTextColor.GRAY)));
         }
         sender.sendMessage(Component.text(" Full set bonus: Resistance II, Fire Resistance", NamedTextColor.GRAY));
-        sender.sendMessage(Component.text("Every food and armor piece has a crafting recipe. Hover an item in the menu to see it.", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Every classic food, armor piece, the Oven and the Frying Pan has a crafting recipe. Cooked dishes are cooked in the Oven, not crafted. Hover an item in the menu to see it.", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Use /" + label + " to open the item menu, /" + label + " give <player> <food|oven|pan> [amount], or /" + label + " armor <player> [piece]", NamedTextColor.GRAY));
     }
 

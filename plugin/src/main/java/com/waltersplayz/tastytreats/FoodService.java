@@ -139,7 +139,7 @@ public final class FoodService {
         boolean refreshed = previous != null && previous.type() == type;
 
         removeAllFoodModifiers(player);
-        if (previousType == FoodType.GRILLED_CHEESE && type != FoodType.GRILLED_CHEESE) {
+        if (previousType != null && previousType.regenerates() && type != previousType) {
             long expectedRemaining = previous != null
                 ? previous.expiresAtMillis() - now
                 : storedUntil(player).map(until -> until - now).orElse(0L);
@@ -246,7 +246,7 @@ public final class FoodService {
         ActiveEffect removed = activeEffects.remove(player.getUniqueId());
         FoodType type = removed != null ? removed.type() : storedFood(player).orElse(null);
 
-        if (type == FoodType.GRILLED_CHEESE && (removed == null || removed.regenOwned())) {
+        if (type != null && type.regenerates() && (removed == null || removed.regenOwned())) {
             long expectedRemaining = removed != null
                 ? removed.expiresAtMillis() - now
                 : storedUntil(player).map(until -> until - now).orElse(0L);

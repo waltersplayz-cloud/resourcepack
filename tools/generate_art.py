@@ -1298,7 +1298,7 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
     cooked_icons[30] = oven_icon
     cooked_icons[32] = pan_item
     cooked_icons[40] = arrow_icon(True)
-    cooked_page = render_page("TASTY TREATS", "Cooked Dishes", cooked_icons, {28: "accent", 34: "accent"}, "Cooked Dishes page: 14 oven dishes, Oven and Frying Pan; arrow = back")
+    cooked_page = render_page("TASTY TREATS", "Menu", cooked_icons, {28: "accent", 34: "accent"}, "Cooked Dishes page: 14 oven dishes, Oven and Frying Pan; arrow = back")
 
     img = Image.new("RGBA", (total_w, total_h), c("#101F21"))
     img.alpha_composite(main_page, (0, 0))

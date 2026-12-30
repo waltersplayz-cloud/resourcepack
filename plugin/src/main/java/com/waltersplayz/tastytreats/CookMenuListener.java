@@ -242,9 +242,19 @@ public final class CookMenuListener implements Listener {
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.7F, 1.0F);
             return;
         }
+        // Right-click puts one item in the slot; left-click puts the whole stack in.
+        boolean single = event.getClick() == ClickType.RIGHT;
         if (currentEmpty) {
-            ovenService.setIngredient(oven, index, cursor.clone());
-            event.setCursor(null);
+            ItemStack placed = cursor.clone();
+            placed.setAmount(single ? 1 : cursor.getAmount());
+            ovenService.setIngredient(oven, index, placed);
+            if (single && cursor.getAmount() > 1) {
+                ItemStack left = cursor.clone();
+                left.setAmount(cursor.getAmount() - 1);
+                event.setCursor(left);
+            } else {
+                event.setCursor(null);
+            }
             menu.refresh();
             return;
         }
@@ -258,7 +268,7 @@ public final class CookMenuListener implements Listener {
         if (space <= 0) {
             return;
         }
-        int move = Math.min(space, cursor.getAmount());
+        int move = Math.min(space, single ? 1 : cursor.getAmount());
         ItemStack placed = current.clone();
         placed.setAmount(current.getAmount() + move);
         ovenService.setIngredient(oven, index, placed);

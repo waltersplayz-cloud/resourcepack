@@ -215,35 +215,51 @@ public final class CookingListener implements Listener {
         }
     }
 
-    /** Liquid flowing into the oven cell washes the oven away. */
+    /** Liquid flowing into the oven cell or the cell above the oven washes the oven away. */
     @EventHandler(ignoreCancelled = true)
     public void onBlockFromTo(BlockFromToEvent event) {
         if (event.getBlock().isLiquid()) {
-            ovenService.breakAt(event.getToBlock(), true);
+            Block to = event.getToBlock();
+            ovenService.breakAt(to, true);
+            ovenService.breakAt(to.getRelative(BlockFace.DOWN), true);
         }
     }
 
-    /** A piston that moves the support block, pushes a block into the oven cell, or extends into it breaks the oven. */
+    /**
+     * A piston that moves the support block, pushes a block into the oven cell
+     * or the cell above it, or extends into either cell breaks the oven.
+     */
     @EventHandler(ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
         BlockFace facing = pistonFacing(event.getBlock(), event.getDirection());
         for (Block moved : event.getBlocks()) {
+            Block destination = moved.getRelative(facing);
             ovenService.breakAt(moved.getRelative(BlockFace.UP), true);
-            ovenService.breakAt(moved.getRelative(facing), true);
+            ovenService.breakAt(destination, true);
+            ovenService.breakAt(destination.getRelative(BlockFace.DOWN), true);
         }
-        ovenService.breakAt(event.getBlock().getRelative(facing), true);
+        Block destination = event.getBlock().getRelative(facing);
+        ovenService.breakAt(destination, true);
+        ovenService.breakAt(destination.getRelative(BlockFace.DOWN), true);
     }
 
-    /** A piston that pulls the support block away or pulls a block into the oven cell breaks the oven. */
+    /**
+     * A piston that pulls the support block away or pulls a block into the oven
+     * cell or the cell above it breaks the oven.
+     */
     @EventHandler(ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
         BlockFace facing = pistonFacing(event.getBlock(), event.getDirection());
         BlockFace pullDirection = facing.getOppositeFace();
         for (Block moved : event.getBlocks()) {
+            Block destination = moved.getRelative(pullDirection);
             ovenService.breakAt(moved.getRelative(BlockFace.UP), true);
-            ovenService.breakAt(moved.getRelative(pullDirection), true);
+            ovenService.breakAt(destination, true);
+            ovenService.breakAt(destination.getRelative(BlockFace.DOWN), true);
         }
-        ovenService.breakAt(event.getBlock().getRelative(facing), true);
+        Block destination = event.getBlock().getRelative(facing);
+        ovenService.breakAt(destination, true);
+        ovenService.breakAt(destination.getRelative(BlockFace.DOWN), true);
     }
 
     private static BlockFace pistonFacing(Block piston, BlockFace fallback) {

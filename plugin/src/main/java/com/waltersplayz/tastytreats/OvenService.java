@@ -146,7 +146,11 @@ public final class OvenService {
     // Placing, finding, and breaking
     // ------------------------------------------------------------------
 
-    /** True when an oven can be placed in this cell: air above a solid block, with no cheese or oven already there. */
+    /**
+     * True when an oven can be placed in this cell: an air cell above a solid
+     * block, with an air cell above it for the pan, and no cheese or oven
+     * already there.
+     */
     public boolean canPlaceAt(Block target) {
         if (target == null || !target.getType().isAir()) {
             return false;
@@ -156,6 +160,9 @@ public final class OvenService {
             return false;
         }
         if (!target.getRelative(BlockFace.DOWN).getType().isSolid()) {
+            return false;
+        }
+        if (!target.getRelative(BlockFace.UP).getType().isAir()) {
             return false;
         }
         if (cheeseBlocks.findCheeseAt(target).isPresent()) {
