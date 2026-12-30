@@ -81,6 +81,160 @@ public enum FoodType {
         1.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.0, -0.40, 12.0, false,
         Set.of("cheese_block", "blockcheese", "cheeseblock")
+    ),
+    FRIED_EGG(
+        "fried_egg",
+        "Fried Egg",
+        TextColor.color(0xFFE066),
+        "A sunny-side-up egg with crisp golden edges.",
+        "When eaten:",
+        6, 6.0F,
+        1.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.10, 2.0, false,
+        Set.of("egg", "sunny_egg", "fried_eggs")
+    ),
+    BACON(
+        "bacon",
+        "Bacon",
+        TextColor.color(0xE8633A),
+        "Smoky, crispy strips straight from the pan.",
+        "When eaten:",
+        6, 8.0F,
+        1.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.15, 2.0, false,
+        Set.of("crispy_bacon", "bacon_strips")
+    ),
+    CHEESY_OMELETTE(
+        "cheesy_omelette",
+        "Cheesy Omelette",
+        TextColor.color(0xFFD23F),
+        "A fluffy omelette folded with melted cheese.",
+        "When eaten:",
+        10, 12.0F,
+        1.8F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.20, 4.0, false,
+        Set.of("omelette", "omelet", "cheese_omelette")
+    ),
+    HASH_BROWNS(
+        "hash_browns",
+        "Hash Browns",
+        TextColor.color(0xE0A44C),
+        "Golden shredded potato patties, crisp all over.",
+        "When eaten:",
+        8, 9.0F,
+        1.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.15, 2.0, false,
+        Set.of("hashbrowns", "hash_brown", "hashbrown")
+    ),
+    PANCAKES(
+        "pancakes",
+        "Pancakes",
+        TextColor.color(0xF2B45C),
+        "A warm stack of fluffy pancakes.",
+        "When eaten:",
+        9, 10.0F,
+        1.8F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.20, 0.0, false,
+        Set.of("pancake", "flapjacks")
+    ),
+    FRENCH_TOAST(
+        "french_toast",
+        "French Toast",
+        TextColor.color(0xF0C070),
+        "Golden bread soaked in egg and fried.",
+        "When eaten:",
+        8, 9.0F,
+        1.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.0, 2.0, true,
+        Set.of("frenchtoast", "eggy_bread")
+    ),
+    WAFFLES(
+        "waffles",
+        "Waffles",
+        TextColor.color(0xF5A93C),
+        "Crisp golden waffles with honey pockets.",
+        "When eaten:",
+        10, 11.0F,
+        2.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.20, 2.0, false,
+        Set.of("waffle")
+    ),
+    FISH_AND_CHIPS(
+        "fish_and_chips",
+        "Fish and Chips",
+        TextColor.color(0xE8B25A),
+        "Battered fish with chunky chips.",
+        "When eaten:",
+        12, 14.0F,
+        2.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.10, 4.0, false,
+        Set.of("fishandchips", "fish_n_chips")
+    ),
+    SEARED_SALMON(
+        "seared_salmon",
+        "Seared Salmon",
+        TextColor.color(0xFF8A70),
+        "Salmon glazed with sweet berries.",
+        "When eaten:",
+        10, 12.0F,
+        2.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.10, 0.0, true,
+        Set.of("salmon", "grilled_salmon", "berry_salmon")
+    ),
+    ROAST_CHICKEN(
+        "roast_chicken",
+        "Roast Chicken",
+        TextColor.color(0xD9973F),
+        "A whole roast chicken with vegetables.",
+        "When eaten:",
+        14, 16.0F,
+        2.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.0, 6.0, false,
+        Set.of("roasted_chicken", "chicken_dinner")
+    ),
+    BEEF_STEW(
+        "beef_stew",
+        "Hearty Beef Stew",
+        TextColor.color(0xC65A2E),
+        "A rich bowl of beef, carrots and potatoes.",
+        "When eaten:",
+        14, 18.0F,
+        2.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.0, 8.0, true,
+        Set.of("beef_stew", "stew", "hearty_stew")
+    ),
+    VEGGIE_STIR_FRY(
+        "veggie_stir_fry",
+        "Veggie Stir-Fry",
+        TextColor.color(0x8FD14F),
+        "A quick pan of crisp garden vegetables.",
+        "When eaten:",
+        8, 8.0F,
+        1.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.25, 0.0, false,
+        Set.of("stir_fry", "stirfry", "veggie_stirfry")
+    ),
+    LOADED_FRIES(
+        "loaded_fries",
+        "Loaded Fries",
+        TextColor.color(0xFFC84A),
+        "Crispy fries piled with cheese and bacon.",
+        "When eaten:",
+        12, 14.0F,
+        2.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.20, -0.10, 2.0, false,
+        Set.of("cheesy_fries", "cheesy_bacon_fries", "bacon_fries")
+    ),
+    GOURMET_MEAL(
+        "gourmet_meal",
+        "Gourmet Meal",
+        TextColor.color(0xFFD75E),
+        "The chef's crowning plate: a full feast in one dish.",
+        "When eaten:",
+        20, 20.0F,
+        3.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.40, 0.25, 10.0, true,
+        Set.of("gourmet", "gourmet_dish", "feast")
     );
 
     private final String id;

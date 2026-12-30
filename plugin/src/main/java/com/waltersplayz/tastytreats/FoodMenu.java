@@ -23,18 +23,41 @@ import org.bukkit.inventory.ItemStack;
  *
  * <p>The frame and background are drawn with paper items that use the resource
  * pack's {@code foodpack:menu/*} item models, so the chest looks like a cheese
- * board with a gold rind. The five foods sit in the top row of buttons and the
- * four Cheese Armor pieces sit in the row below. Each button shows its crafting
- * recipe and how to take it. {@link FoodMenuListener} handles the clicks.</p>
+ * board with a gold rind. There are two pages:</p>
+ * <ul>
+ *   <li><b>Main page:</b> the five classic foods in the top row, the four
+ *       Cheese Armor pieces in the row below, and an arrow button to the
+ *       Cooked Dishes page.</li>
+ *   <li><b>Cooked Dishes page:</b> the 14 oven dishes in two rows, the Oven and
+ *       the Frying Pan below them, and an arrow button back to the main
+ *       page.</li>
+ * </ul>
+ * <p>Each button shows its recipe and how to take it. {@link FoodMenuListener}
+ * handles the clicks.</p>
  */
 public final class FoodMenu implements InventoryHolder {
 
     public static final int SIZE = 54;
     static final String PERMISSION_GIVE = "tastytreats.give";
-    public static final Map<Integer, FoodType> FOOD_SLOTS = buildFoodSlots();
+    /** The two pages of the menu. */
+    public enum Page {
+        MAIN,
+        COOKED
+    }
+
+    public static final int CLASSIC_FOOD_COUNT = 5;
+    public static final int COOKED_FOOD_COUNT = 14;
+    private static final int[] COOKED_POSITIONS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+    public static final Map<Integer, FoodType> FOOD_SLOTS = buildClassicSlots();
     public static final Map<Integer, CheeseArmorPiece> ARMOR_SLOTS = buildArmorSlots();
+    public static final Map<Integer, FoodType> COOKED_SLOTS = buildCookedSlots();
+    public static final int OVEN_SLOT = 30;
+    public static final int PAN_SLOT = 32;
+    public static final int NAV_NEXT_SLOT = 40;
+    public static final int NAV_BACK_SLOT = 40;
     public static final int ACCENT_A = 22;
-    public static final int ACCENT_B = 40;
+    public static final int ACCENT_B = 28;
+    public static final int ACCENT_C = 34;
 
     private static final String MODEL_NAMESPACE = "foodpack";
     private static final Component TITLE = MiniMessage.miniMessage().deserialize(
@@ -44,20 +67,29 @@ public final class FoodMenu implements InventoryHolder {
     private final FoodService foodService;
     private final ArmorService armorService;
     private final RecipeService recipeService;
+    private final CookwareService cookwareService;
+    private final Page page;
     private final Inventory inventory;
 
-    public FoodMenu(FoodService foodService, ArmorService armorService, RecipeService recipeService) {
+    public FoodMenu(FoodService foodService, ArmorService armorService, RecipeService recipeService, CookwareService cookwareService, Page page) {
         this.foodService = Objects.requireNonNull(foodService, "foodService");
         this.armorService = Objects.requireNonNull(armorService, "armorService");
         this.recipeService = Objects.requireNonNull(recipeService, "recipeService");
+        this.cookwareService = Objects.requireNonNull(cookwareService, "cookwareService");
+        this.page = Objects.requireNonNull(page, "page");
         this.inventory = Bukkit.createInventory(this, SIZE, TITLE);
         fill();
     }
 
-    /** Builds a fresh menu for one player and opens it. */
-    public static void open(Player player, FoodService foodService, ArmorService armorService, RecipeService recipeService) {
+    /** Builds a fresh main page for one player and opens it. */
+    public static void open(Player player, FoodService foodService, ArmorService armorService, RecipeService recipeService, CookwareService cookwareService) {
+        open(player, foodService, armorService, recipeService, cookwareService, Page.MAIN);
+    }
+
+    /** Builds a fresh menu page for one player and opens it. */
+    public static void open(Player player, FoodService foodService, ArmorService armorService, RecipeService recipeService, CookwareService cookwareService, Page page) {
         Objects.requireNonNull(player, "player");
-        FoodMenu menu = new FoodMenu(foodService, armorService, recipeService);
+        FoodMenu menu = new FoodMenu(foodService, armorService, recipeService, cookwareService, page);
         player.openInventory(menu.inventory);
         player.playSound(player.getLocation(), "block.chest.open", 0.6F, 1.2F);
     }
@@ -84,10 +116,18 @@ public final class FoodMenu implements InventoryHolder {
         return recipeService;
     }
 
+    CookwareService cookwareService() {
+        return cookwareService;
+    }
+
+    /** The page this menu shows. */
+    public Page page() {
+        return page;
+    }
+
     private void fill() {
-        ItemStack background = tile("bg");
         for (int slot = 0; slot < SIZE; slot++) {
-            inventory.setItem(slot, background);
+            inventory.setItem(slot, tile("bg"));
         }
 
         inventory.setItem(0, tile("border_tl"));
@@ -107,16 +147,37 @@ public final class FoodMenu implements InventoryHolder {
         }
         inventory.setItem(53, tile("border_br"));
 
-        ItemStack accent = tile("accent");
-        inventory.setItem(ACCENT_A, accent);
-        inventory.setItem(ACCENT_B, accent);
+        if (page == Page.MAIN) {
+            inventory.setItem(ACCENT_A, tile("accent"));
+            for (Map.Entry<Integer, FoodType> entry : FOOD_SLOTS.entrySet()) {
+                inventory.setItem(entry.getKey(), foodButton(entry.getValue()));
+            }
+            for (Map.Entry<Integer, CheeseArmorPiece> entry : ARMOR_SLOTS.entrySet()) {
+                inventory.setItem(entry.getKey(), armorButton(entry.getValue()));
+            }
+            inventory.setItem(NAV_NEXT_SLOT, navButton("Cooked Dishes", "14 oven dishes, the Oven and the Frying Pan", "next page"));
+        } else {
+            inventory.setItem(ACCENT_B, tile("accent"));
+            inventory.setItem(ACCENT_C, tile("accent"));
+            for (Map.Entry<Integer, FoodType> entry : COOKED_SLOTS.entrySet()) {
+                inventory.setItem(entry.getKey(), cookedButton(entry.getValue()));
+            }
+            inventory.setItem(OVEN_SLOT, cookwareButton(CookwareType.OVEN));
+            inventory.setItem(PAN_SLOT, cookwareButton(CookwareType.PAN));
+            inventory.setItem(NAV_BACK_SLOT, navButton("Back to Foods", "The classic foods and the Cheese Armor", "previous page"));
+        }
+    }
 
-        for (Map.Entry<Integer, FoodType> entry : FOOD_SLOTS.entrySet()) {
-            inventory.setItem(entry.getKey(), foodButton(entry.getValue()));
-        }
-        for (Map.Entry<Integer, CheeseArmorPiece> entry : ARMOR_SLOTS.entrySet()) {
-            inventory.setItem(entry.getKey(), armorButton(entry.getValue()));
-        }
+    private ItemStack navButton(String name, String description, String clickHint) {
+        ItemStack button = new ItemStack(Material.ARROW, 1);
+        button.editMeta(meta -> {
+            meta.customName(Component.text(name, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+            meta.lore(List.of(
+                Component.text(description + ".", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false),
+                hintLine("Click: ", clickHint)
+            ));
+        });
+        return button;
     }
 
     private ItemStack foodButton(FoodType type) {
@@ -127,6 +188,34 @@ public final class FoodMenu implements InventoryHolder {
             addCraftLine(lore, type.id());
             lore.add(hintLine("Click: ", "take a stack of 16"));
             lore.add(hintLine("Shift-click: ", "take 1"));
+            meta.lore(lore);
+        });
+        return button;
+    }
+
+    private ItemStack cookedButton(FoodType type) {
+        ItemStack button = foodService.createItem(type, 1);
+        OvenRecipe recipe = OvenRecipe.forDish(type).orElse(null);
+        button.editMeta(meta -> {
+            List<Component> lore = copyLore(meta.lore());
+            lore.add(Component.empty());
+            if (recipe != null) {
+                lore.add(hintLine("Oven: ", recipe.recipeLine()));
+            }
+            lore.add(hintLine("Click: ", "take a stack of 16"));
+            lore.add(hintLine("Shift-click: ", "take 1"));
+            meta.lore(lore);
+        });
+        return button;
+    }
+
+    private ItemStack cookwareButton(CookwareType type) {
+        ItemStack button = cookwareService.createItem(type, 1);
+        button.editMeta(meta -> {
+            List<Component> lore = copyLore(meta.lore());
+            lore.add(Component.empty());
+            addCraftLine(lore, type.id());
+            lore.add(hintLine("Click: ", "take one"));
             meta.lore(lore);
         });
         return button;
@@ -151,11 +240,11 @@ public final class FoodMenu implements InventoryHolder {
         }
     }
 
-    private static List<Component> copyLore(List<Component> existing) {
+    static List<Component> copyLore(List<Component> existing) {
         return existing == null ? new ArrayList<>() : new ArrayList<>(existing);
     }
 
-    private static Component hintLine(String label, String value) {
+    static Component hintLine(String label, String value) {
         return Component.text(label, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false)
             .append(Component.text(value, NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
     }
@@ -174,14 +263,23 @@ public final class FoodMenu implements InventoryHolder {
         return item;
     }
 
-    private static Map<Integer, FoodType> buildFoodSlots() {
+    private static Map<Integer, FoodType> buildClassicSlots() {
         FoodType[] foods = FoodType.values();
-        if (foods.length > 5) {
-            throw new IllegalStateException("The menu layout has room for at most 5 foods");
+        if (foods.length != CLASSIC_FOOD_COUNT + COOKED_FOOD_COUNT) {
+            throw new IllegalStateException("The menu expects " + (CLASSIC_FOOD_COUNT + COOKED_FOOD_COUNT) + " foods, found " + foods.length);
         }
         Map<Integer, FoodType> slots = new LinkedHashMap<>();
-        for (int i = 0; i < foods.length; i++) {
+        for (int i = 0; i < CLASSIC_FOOD_COUNT; i++) {
             slots.put(11 + i, foods[i]);
+        }
+        return Collections.unmodifiableMap(slots);
+    }
+
+    private static Map<Integer, FoodType> buildCookedSlots() {
+        FoodType[] foods = FoodType.values();
+        Map<Integer, FoodType> slots = new LinkedHashMap<>();
+        for (int i = 0; i < COOKED_FOOD_COUNT; i++) {
+            slots.put(COOKED_POSITIONS[i], foods[CLASSIC_FOOD_COUNT + i]);
         }
         return Collections.unmodifiableMap(slots);
     }

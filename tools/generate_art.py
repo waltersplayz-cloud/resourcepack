@@ -984,7 +984,7 @@ def write_cheese_equipment_json() -> None:
 # ---------------------------------------------------------------------------
 # Custom menu tiles (16x16) for the /customfoods chest menu
 # ---------------------------------------------------------------------------
-MENU_TILES = ["bg", "border_tl", "border_t", "border_tr", "border_l", "border_r", "border_bl", "border_b", "border_br", "accent"]
+MENU_TILES = ["bg", "border_tl", "border_t", "border_tr", "border_l", "border_r", "border_bl", "border_b", "border_br", "accent", "slot"]
 
 
 def make_menu_tiles() -> dict[str, Image.Image]:
@@ -1088,6 +1088,23 @@ def make_menu_tiles() -> dict[str, Image.Image]:
     for x, y in [(4, 4), (11, 4), (4, 11), (11, 11)]:
         acc.p(x, y, STUD)
     tiles["accent"] = acc.img
+
+    # Slot: a dark inset well for the oven ingredient and result slots.
+    slot = base()
+    WELL_INK = c("#0E0704")
+    WELL_D = c("#1A0F0A")
+    WELL = c("#22140D")
+    WELL_L = c("#3A2418")
+    slot.rect(2, 2, 13, 13, WELL_INK)
+    slot.rect(3, 3, 12, 12, WELL_D)
+    slot.rect(4, 4, 12, 12, WELL)
+    slot.hline(3, 12, 12, WELL_L)
+    slot.vline(12, 3, 12, WELL_L)
+    slot.p(2, 2, STUD)
+    slot.p(13, 2, STUD)
+    slot.p(2, 13, STUD)
+    slot.p(13, 13, STUD)
+    tiles["slot"] = slot.img
     return tiles
 
 
@@ -1112,62 +1129,26 @@ def write_menu_tiles(tiles: dict[str, Image.Image]) -> None:
         )
 
 
-def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Image]) -> Image.Image:
-    """Renders a mock-up of the 54-slot /customfoods chest menu for the README."""
+def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Image], dishes: dict[str, Image.Image], pan_item: Image.Image, oven_tex: dict[str, Image.Image]) -> Image.Image:
+    """Renders mock-ups of the two /customfoods chest menu pages (Main and Cooked Dishes) for the README."""
     scale = 4
     slot = 16 * scale
     cell = 18 * scale
     cols, rows = 9, 6
-    pad = 30
     header = 70
-    caption_h = 66
     grid_w = cols * cell
-    width = grid_w + pad * 2 + 20
-    height = header + rows * cell + pad * 2 + caption_h
-
-    img = Image.new("RGBA", (width, height), c("#101F21"))
-    d = ImageDraw.Draw(img)
-    for y in range(height):
-        tt = y / height
-        d.line((0, y, width, y), fill=(int(13 + 10 * tt), int(26 + 18 * tt), int(28 + 16 * tt), 255))
-    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    for y in range(0, height, 30):
-        for x in range(0, width, 30):
-            if (x // 30 + y // 30) % 2 == 0:
-                od.rectangle((x, y, x + 29, y + 29), fill=(255, 255, 255, 7))
-    img = Image.alpha_composite(img, overlay)
-    d = ImageDraw.Draw(img)
-
-    # Chest window frame.
-    wx0, wy0 = pad - 12, 14
-    wx1, wy1 = width - pad + 12, 14 + header + rows * cell + 16
-    d.rounded_rectangle((wx0, wy0 + 5, wx1, wy1 + 5), radius=12, fill=(3, 10, 11, 120))
-    d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=12, fill=c("#C6C6C6"), outline=c("#0E0E0E"), width=4)
-    d.line((wx0 + 6, wy0 + 5, wx1 - 6, wy0 + 5), fill=c("#FFFFFF"), width=3)
-    d.line((wx0 + 5, wy0 + 6, wx0 + 5, wy1 - 6), fill=c("#FFFFFF"), width=3)
-    d.line((wx0 + 6, wy1 - 5, wx1 - 6, wy1 - 5), fill=c("#5A5A5A"), width=3)
-    d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
+    win_w = grid_w + 80
+    caption_h = 44
+    total_w = win_w * 2 + 20
+    total_h = 14 + header + rows * cell + 16 + 14 + caption_h
 
     font_dir = Path(__file__).resolve().parent / "fonts"
     try:
-        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 17)
-        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 30)
+        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 15)
+        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 28)
     except OSError:
         title_font = small_font = ImageFont.load_default()
 
-    # Gradient title.
-    title = "TASTY TREATS"
-    tb = d.textbbox((0, 0), title, font=title_font)
-    tw = tb[2] - tb[0]
-    family = "Menu"
-    mb = d.textbbox((0, 0), family, font=title_font)
-    mw = mb[2] - mb[0]
-    gap = 26
-    star = 22
-    total = star + 14 + tw + 14 + star + gap + mw
-    tx = (width - total) // 2
-    ty = wy0 + 26
     gold_stops = [(0.0, (255, 230, 109)), (0.5, (255, 181, 46)), (1.0, (255, 138, 31))]
 
     def grad_color(frac: float) -> Color:
@@ -1178,25 +1159,9 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
         last = gold_stops[-1][1]
         return (last[0], last[1], last[2], 255)
 
-    def draw_star(cx: int, cy: int, r: int, color: Color) -> None:
-        d.polygon([(cx, cy - r), (cx + r // 4, cy - r // 4), (cx + r, cy), (cx + r // 4, cy + r // 4),
-                   (cx, cy + r), (cx - r // 4, cy + r // 4), (cx - r, cy), (cx - r // 4, cy - r // 4)], fill=color)
-
-    draw_star(tx + star // 2, ty + 10, star // 2 + 2, c("#FFD45C"))
-    draw_star(tx + star + 14 + tw + 14 + star // 2, ty + 10, star // 2 + 2, c("#FFD45C"))
-    x_cursor = tx + star + 14
-    for i, ch in enumerate(title):
-        cw = d.textlength(ch, font=title_font)
-        d.text((x_cursor, ty), ch, font=title_font, fill=grad_color(i / max(1, len(title) - 1)))
-        x_cursor += cw
-    d.text((x_cursor + 14 + star + gap, ty), family, font=title_font, fill=c("#FFE9A8"))
-
-    x0 = pad + (grid_w - cols * cell) // 2 + cell // 18 * 0 - 0
-    x0 = (width - cols * cell) // 2
-    y0 = wy0 + header - 4
-
-    food_layout = {11: "burger", 12: "orange_juice", 13: "grilled_cheese", 14: "mozzarella_sticks", 15: "block_of_cheese"}
-    armor_layout = {28: "cheese_helmet", 30: "cheese_chestplate", 32: "cheese_leggings", 34: "cheese_boots"}
+    def draw_star(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: Color) -> None:
+        draw.polygon([(cx, cy - r), (cx + r // 4, cy - r // 4), (cx + r, cy), (cx + r // 4, cy + r // 4),
+                      (cx, cy + r), (cx - r // 4, cy + r // 4), (cx - r, cy), (cx - r // 4, cy - r // 4)], fill=color)
 
     def tile_for(row: int, col: int) -> str:
         if row == 0 and col == 0:
@@ -1215,46 +1180,129 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
             return "border_l"
         if col == 8:
             return "border_r"
-        if row * 9 + col in (22, 40):
-            return "accent"
         return "bg"
 
-    for row in range(rows):
-        for col in range(cols):
-            sx = x0 + col * cell
-            sy = y0 + row * cell
-            d.rectangle((sx, sy, sx + cell - 1, sy + cell - 1), fill=c("#8B8B8B"))
-            d.line((sx, sy, sx + cell - 1, sy), fill=c("#373737"), width=scale // 2)
-            d.line((sx, sy, sx, sy + cell - 1), fill=c("#373737"), width=scale // 2)
-            d.line((sx, sy + cell - 2, sx + cell - 1, sy + cell - 2), fill=c("#FFFFFF"), width=scale // 2)
-            d.line((sx + cell - 2, sy, sx + cell - 2, sy + cell - 1), fill=c("#FFFFFF"), width=scale // 2)
-            slot_index = row * 9 + col
-            tile_img = tiles[tile_for(row, col)].resize((slot, slot), Image.Resampling.NEAREST)
-            img.alpha_composite(tile_img, (sx + scale, sy + scale))
-            sprite_name = food_layout.get(slot_index) or armor_layout.get(slot_index)
-            if sprite_name:
-                sprite = sprites[sprite_name].resize((slot, slot), Image.Resampling.NEAREST)
-                img.alpha_composite(sprite, (sx + scale, sy + scale))
+    def arrow_icon(back: bool) -> Image.Image:
+        cv = Canvas()
+        OUT = c("#2A1A0A")
+        WOOD = c("#C99660")
+        WOOD_L = c("#E8BE8A")
+        FEATHER = c("#E8E8E8")
+        FEATHER_D = c("#A8A8A8")
+        thick_line(cv, 7, 25, 23, 9, 5, OUT)
+        thick_line(cv, 7, 25, 23, 9, 3, WOOD)
+        thick_line(cv, 8, 24, 22, 10, 1, WOOD_L)
+        cv.poly([(24, 8), (30, 2), (27, 13), (19, 5)], OUT)
+        cv.poly([(24, 9), (28, 5), (26, 11), (21, 6)], FEATHER)
+        cv.p(23, 8, FEATHER_D)
+        cv.poly([(4, 22), (8, 28), (2, 30), (0, 26)], FEATHER_D)
+        if back:
+            return cv.img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        return cv.img
 
-    d = ImageDraw.Draw(img)
-    captions = [
-        "Mock-up of the /customfoods chest menu  -  every item shows its recipe on hover",
-        "Click a food: stack of 16   -   Shift-click a food: 1   -   Click armor: one piece",
-    ]
-    caption_font = small_font
-    caption_step = 26
-    vt323 = font_dir / "VT323-Regular.ttf"
-    if vt323.exists():
-        for size in (27, 25, 23, 21, 19, 17):
-            candidate = ImageFont.truetype(str(vt323), size)
-            widest = max(d.textbbox((0, 0), line, font=candidate)[2] - d.textbbox((0, 0), line, font=candidate)[0] for line in captions)
-            if widest <= width - 44:
-                caption_font = candidate
-                caption_step = size + 1
-                break
-    for i, caption in enumerate(captions):
+    oven_icon = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    S = 18
+    a = (4, 27)
+    b = (4 + S, 27)
+    cp = (b[0] + 0.55 * S, b[1] - 0.45 * S)
+    dp = (a[0] + 0.55 * S, a[1] - 0.45 * S)
+    draw_texture_quad(oven_icon, oven_tex["front"].resize((S, S), Image.Resampling.NEAREST), a, b, (4, 27))
+    draw_texture_quad(oven_icon, oven_tex["top"].resize((S, S), Image.Resampling.NEAREST), dp, cp, a)
+    draw_texture_quad(oven_icon, oven_tex["side"].resize((S, S), Image.Resampling.NEAREST), b, cp, (b[0], b[1] + S), 0.72)
+
+    def render_page(page_title: str, family: str, icons: dict[int, Image.Image], tile_overrides: dict[int, str], caption: str) -> Image.Image:
+        page = Image.new("RGBA", (win_w, total_h), c("#101F21"))
+        d = ImageDraw.Draw(page)
+        for y in range(total_h):
+            tt = y / total_h
+            d.line((0, y, win_w, y), fill=(int(13 + 10 * tt), int(26 + 18 * tt), int(28 + 16 * tt), 255))
+        overlay = Image.new("RGBA", (win_w, total_h), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        for y in range(0, total_h, 30):
+            for x in range(0, win_w, 30):
+                if (x // 30 + y // 30) % 2 == 0:
+                    od.rectangle((x, y, x + 29, y + 29), fill=(255, 255, 255, 7))
+        page = Image.alpha_composite(page, overlay)
+        d = ImageDraw.Draw(page)
+        wx0, wy0 = 8, 14
+        wx1, wy1 = win_w - 9, 14 + header + rows * cell + 16
+        d.rounded_rectangle((wx0, wy0 + 5, wx1, wy1 + 5), radius=12, fill=(3, 10, 11, 120))
+        d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=12, fill=c("#C6C6C6"), outline=c("#0E0E0E"), width=4)
+        d.line((wx0 + 6, wy0 + 5, wx1 - 6, wy0 + 5), fill=c("#FFFFFF"), width=3)
+        d.line((wx0 + 5, wy0 + 6, wx0 + 5, wy1 - 6), fill=c("#FFFFFF"), width=3)
+        d.line((wx0 + 6, wy1 - 5, wx1 - 6, wy1 - 5), fill=c("#5A5A5A"), width=3)
+        d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
+        tb = d.textbbox((0, 0), page_title, font=title_font)
+        tw = tb[2] - tb[0]
+        mb = d.textbbox((0, 0), family, font=title_font)
+        mw = mb[2] - mb[0]
+        gap = 22
+        star = 18
+        total = star + 12 + tw + 12 + star + gap + mw
+        cx = (win_w - total) // 2
+        ty = wy0 + 27
+        draw_star(d, cx + star // 2, ty + 8, star // 2 + 1, c("#FFD45C"))
+        cx += star + 12
+        for i, ch in enumerate(page_title):
+            cw = d.textlength(ch, font=title_font)
+            d.text((cx, ty), ch, font=title_font, fill=grad_color(i / max(1, len(page_title) - 1)))
+            cx += cw
+        cx += 12
+        draw_star(d, cx + star // 2, ty + 8, star // 2 + 1, c("#FFD45C"))
+        cx += star + gap
+        d.text((cx, ty), family, font=title_font, fill=c("#FFE9A8"))
+        x0 = (win_w - cols * cell) // 2
+        y0 = wy0 + header - 4
+        for row in range(rows):
+            for col in range(cols):
+                sx = x0 + col * cell
+                sy = y0 + row * cell
+                d.rectangle((sx, sy, sx + cell - 1, sy + cell - 1), fill=c("#8B8B8B"))
+                d.line((sx, sy, sx + cell - 1, sy), fill=c("#373737"), width=scale // 2)
+                d.line((sx, sy, sx, sy + cell - 1), fill=c("#373737"), width=scale // 2)
+                d.line((sx, sy + cell - 2, sx + cell - 1, sy + cell - 2), fill=c("#FFFFFF"), width=scale // 2)
+                d.line((sx + cell - 2, sy, sx + cell - 2, sy + cell - 1), fill=c("#FFFFFF"), width=scale // 2)
+                slot_index = row * 9 + col
+                tile_img = tiles[tile_overrides.get(slot_index, tile_for(row, col))].resize((slot, slot), Image.Resampling.NEAREST)
+                page.alpha_composite(tile_img, (sx + scale, sy + scale))
+                icon = icons.get(slot_index)
+                if icon is not None:
+                    page.alpha_composite(icon.resize((slot, slot), Image.Resampling.NEAREST), (sx + scale, sy + scale))
+        d = ImageDraw.Draw(page)
+        caption_font = small_font
+        vt323 = font_dir / "VT323-Regular.ttf"
+        if vt323.exists():
+            for size in (28, 25, 22, 20, 18):
+                candidate = ImageFont.truetype(str(vt323), size)
+                cb = d.textbbox((0, 0), caption, font=candidate)
+                if cb[2] - cb[0] <= win_w - 28:
+                    caption_font = candidate
+                    break
         cb = d.textbbox((0, 0), caption, font=caption_font)
-        d.text(((width - (cb[2] - cb[0])) // 2, wy1 + 12 + i * caption_step), caption, font=caption_font, fill=c("#8FB3AD"))
+        d.text(((win_w - (cb[2] - cb[0])) // 2, wy1 + 14), caption, font=caption_font, fill=c("#8FB3AD"))
+        return page
+
+    main_icons: dict[int, Image.Image] = {}
+    for slot_index, name in {11: "burger", 12: "orange_juice", 13: "grilled_cheese", 14: "mozzarella_sticks", 15: "block_of_cheese"}.items():
+        main_icons[slot_index] = sprites[name]
+    for slot_index, name in {28: "cheese_helmet", 30: "cheese_chestplate", 32: "cheese_leggings", 34: "cheese_boots"}.items():
+        main_icons[slot_index] = sprites[name]
+    main_icons[40] = arrow_icon(False)
+    main_page = render_page("TASTY TREATS", "Menu", main_icons, {22: "accent"}, "Main page: click a food for 16, shift-click for 1; arrow = Cooked Dishes")
+
+    cooked_positions = [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
+    cooked_ids = [dish_id for dish_id, _name, _seconds in COOKED_DISH_LABELS]
+    cooked_icons: dict[int, Image.Image] = {}
+    for slot_index, dish_id in zip(cooked_positions, cooked_ids):
+        cooked_icons[slot_index] = dishes[dish_id]
+    cooked_icons[30] = oven_icon
+    cooked_icons[32] = pan_item
+    cooked_icons[40] = arrow_icon(True)
+    cooked_page = render_page("TASTY TREATS", "Cooked Dishes", cooked_icons, {28: "accent", 34: "accent"}, "Cooked Dishes page: 14 oven dishes, Oven and Frying Pan; arrow = back")
+
+    img = Image.new("RGBA", (total_w, total_h), c("#101F21"))
+    img.alpha_composite(main_page, (0, 0))
+    img.alpha_composite(cooked_page, (win_w + 20, 0))
     return img
 
 
@@ -1455,7 +1503,7 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
 
     d.text((46, 30), "TASTY TREATS", font=title_font, fill=c("#FFF4D6"))
     d.text((48, 80), "Minecraft Java 26.2  /  Paper 26.2 + Java 25  /  Resource Pack + Plugin", font=sub_font, fill=c("#A9CCC5"))
-    badge_text = "5 FOODS + CHEESE ARMOR"
+    badge_text = "19 FOODS + OVEN + PAN"
     bb = d.textbbox((0, 0), badge_text, font=badge_font)
     bw = bb[2] - bb[0]
     bx1 = 1154
@@ -1526,12 +1574,1134 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
 
     d = ImageDraw.Draw(img)
     hints = [
-        "Menu:  /customfoods  -  click for a stack, shift-click for one  -  every item shows its recipe",
-        "Craft:  all 5 foods + 4 armor pieces   -   /customfoods give and /customfoods armor still work",
+        "Menu:  /customfoods  -  click for a stack, shift-click for one  -  19 foods, Oven + Pan",
+        "Oven:  craft Oven + Pan, place Oven, add Pan, right-click  -  14 dishes in the Recipe Book",
     ]
     for i, hint in enumerate(hints):
         tb = d.textbbox((0, 0), hint, font=footer_font)
         d.text(((width - (tb[2] - tb[0])) // 2, 868 + i * 30), hint, font=footer_font, fill=c("#7EA29C"))
+    return img
+
+
+# ---------------------------------------------------------------------------
+# Oven cooking: 14 dish sprites, Oven and Pan textures, 3D models, mock-up
+# ---------------------------------------------------------------------------
+
+FOOD_IDS = [
+    "burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese",
+    "fried_egg", "bacon", "cheesy_omelette", "hash_browns", "pancakes", "french_toast", "waffles",
+    "fish_and_chips", "seared_salmon", "roast_chicken", "beef_stew", "veggie_stir_fry", "loaded_fries",
+    "gourmet_meal",
+]
+
+
+def make_fried_egg() -> Image.Image:
+    cv = Canvas()
+    W_OUT, W_SH, W, W_HI = c("#B8A98C"), c("#E8DCC0"), c("#FFF8E6"), c("#FFFFFF")
+    CRISP_D, CRISP = c("#B07A2A"), c("#D9A441")
+    Y_OUT, Y_D, Y, Y_L, Y_HI = c("#B85C00"), c("#E88A10"), c("#FFB81F"), c("#FFD84A"), c("#FFF3A8")
+    cv.ellipse(3, 5, 28, 27, W_OUT)
+    cv.ellipse(4, 6, 27, 26, W_SH)
+    cv.ellipse(5, 7, 26, 25, W)
+    cv.ellipse(7, 9, 22, 20, W_HI)
+    for x, y in [(4, 12), (5, 13), (4, 16), (5, 17), (6, 20), (7, 21), (9, 24), (10, 25), (14, 26), (18, 26), (22, 25), (25, 23), (27, 20), (27, 17), (26, 13), (24, 9), (21, 7), (17, 6)]:
+        cv.p(x, y, CRISP)
+    for x, y in [(4, 14), (5, 18), (8, 22), (12, 25), (20, 25), (26, 21), (27, 15), (23, 8)]:
+        cv.p(x, y, CRISP_D)
+    cv.ellipse(11, 10, 22, 21, Y_OUT)
+    cv.ellipse(12, 11, 21, 20, Y_D)
+    cv.ellipse(12, 12, 21, 20, Y)
+    cv.ellipse(13, 12, 20, 18, Y_L)
+    cv.ellipse(14, 12, 17, 14, Y_HI)
+    cv.p(15, 12, W_HI)
+    return cv.img
+
+
+def make_bacon() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#3E1006")
+    DARK = c("#8A2412")
+    MID = c("#C43C1C")
+    RED = c("#E4612E")
+    FAT = c("#F6C59A")
+    FAT_D = c("#DC9A6A")
+    FAT_HI = c("#FFE6CC")
+
+    def strip(base_y: int, phase: float, fat_shift: int) -> None:
+        for x in range(3, 29):
+            top = base_y + int(round(math.sin(x / 3.0 + phase) * 1.7))
+            for dy in range(7):
+                if x in (3, 28) and dy in (0, 6):
+                    continue
+                y = top + dy
+                if dy in (0, 6) or x in (3, 28):
+                    col = OUT
+                elif dy == 1:
+                    col = RED
+                elif dy == 5:
+                    col = DARK
+                elif dy in (2, 3, 4) and (x + fat_shift) % 6 in (0, 1):
+                    col = FAT if (dy == 2 or (x + fat_shift) % 6 == 0) else FAT_D
+                elif dy == 2 and (x + fat_shift) % 6 == 2:
+                    col = FAT_HI
+                else:
+                    col = MID
+                cv.p(x, y, col)
+
+    strip(6, 0.4, 0)
+    strip(18, 2.2, 3)
+    return cv.img
+
+
+def make_cheesy_omelette() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#6A3E0A")
+    EDGE = c("#C98A1C")
+    GOLD_D = c("#E8A62A")
+    GOLD = c("#FFC94A")
+    LIGHT = c("#FFE08A")
+    HI = c("#FFF3C4")
+    CH_OUT = c("#B8781A")
+    CH = c("#FFD84A")
+    CH_HI = c("#FFF2A8")
+    FOLD = c("#B0721A")
+    # Lower fold of the omelette.
+    cv.ellipse(3, 14, 28, 28, OUT)
+    cv.ellipse(4, 15, 27, 27, EDGE)
+    cv.ellipse(5, 16, 26, 26, GOLD_D)
+    cv.ellipse(6, 17, 25, 25, GOLD)
+    cv.hline(8, 22, 23, EDGE)
+    cv.hline(9, 20, 24, GOLD_D)
+    # Dome top, cut off at the fold line.
+    dome = Canvas()
+    dome.ellipse(3, 4, 28, 30, OUT)
+    dome.ellipse(4, 5, 27, 29, EDGE)
+    dome.ellipse(5, 6, 26, 28, GOLD_D)
+    dome.ellipse(6, 7, 25, 27, GOLD)
+    dome.ellipse(8, 7, 21, 16, LIGHT)
+    dome.ellipse(10, 7, 17, 12, HI)
+    for y in range(19, 32):
+        for x in range(32):
+            if dome.px[x, y][3]:
+                dome.px[x, y] = (0, 0, 0, 0)
+    cv.img.alpha_composite(dome.img)
+    cv.hline(6, 25, 18, FOLD)
+    cv.hline(8, 23, 19, EDGE)
+    # Melted cheese oozing over the fold.
+    cv.rrect(8, 17, 23, 21, 2, CH_OUT)
+    cv.rrect(9, 17, 22, 20, 2, CH)
+    cv.hline(10, 16, 17, CH_HI)
+    for x, y1 in [(10, 24), (15, 26), (20, 23), (12, 22), (18, 22)]:
+        cv.vline(x, 20, y1, CH)
+        cv.p(x, y1 + 1, CH_OUT)
+        cv.vline(x + 1, 21, y1, CH_OUT)
+    return cv.img
+
+
+def make_hash_browns() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#4A2A0C")
+    SH = c("#A8641A")
+    MID = c("#D6902C")
+    GOLD = c("#F2B44A")
+    LIGHT = c("#FFD476")
+    HI = c("#FFEBB0")
+
+    def patty(x0: int, y0: int, x1: int, y1: int) -> None:
+        cv.ellipse(x0, y0, x1, y1, OUT)
+        cv.ellipse(x0 + 1, y0 + 1, x1 - 1, y1 - 1, SH)
+        cv.ellipse(x0 + 2, y0 + 2, x1 - 2, y1 - 2, MID)
+        cv.ellipse(x0 + 3, y0 + 2, x1 - 5, y0 + 6, GOLD)
+
+    patty(3, 5, 21, 18)
+    patty(10, 13, 29, 27)
+    for x, y, length in [(6, 9, 4), (8, 12, 5), (13, 8, 4), (5, 14, 3), (15, 18, 6), (18, 21, 5), (22, 17, 4), (12, 22, 4), (20, 24, 5), (24, 21, 3)]:
+        for i in range(length):
+            cv.p(x + i, y + (i % 2), LIGHT if (x + i + y) % 3 else GOLD)
+    for x, y in [(7, 11), (11, 9), (16, 23), (21, 20), (25, 18), (14, 25), (23, 25)]:
+        cv.p(x, y, SH)
+    for x, y in [(6, 8), (9, 13), (13, 7), (16, 19), (19, 20), (13, 21), (21, 23), (25, 22)]:
+        cv.p(x, y, HI)
+    return cv.img
+
+
+def make_pancakes() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#5A3410")
+    SH = c("#B87A28")
+    MID = c("#E0A345")
+    GOLD = c("#F6C264")
+    LIGHT = c("#FFDFA0")
+    HI = c("#FFF2CE")
+    SYRUP_D = c("#8A4A10")
+    SYRUP = c("#C8781E")
+    SYRUP_HI = c("#EEA53C")
+    BUTTER_D = c("#E0B030")
+    BUTTER = c("#FFE66D")
+    BUTTER_HI = c("#FFF7C4")
+
+    def cake(x0: int, y0: int, x1: int, y1: int) -> None:
+        cv.ellipse(x0, y0, x1, y1, OUT)
+        cv.ellipse(x0 + 1, y0 + 1, x1 - 1, y1 - 1, SH)
+        cv.ellipse(x0 + 2, y0 + 2, x1 - 2, y1 - 1, MID)
+        cv.ellipse(x0 + 3, y0 + 2, x1 - 3, y1 - 3, GOLD)
+        cv.ellipse(x0 + 5, y0 + 2, x1 - 7, y1 - 6, LIGHT)
+
+    cake(3, 20, 29, 29)
+    cake(2, 13, 30, 23)
+    cake(4, 6, 28, 17)
+    cv.hline(6, 26, 29, SH)
+    cv.hline(6, 26, 23, SH)
+    cv.hline(8, 24, 17, SH)
+    cv.hline(9, 20, 8, HI)
+    cv.ellipse(9, 7, 23, 13, SYRUP_D)
+    cv.ellipse(10, 8, 22, 12, SYRUP)
+    cv.hline(12, 17, 8, SYRUP_HI)
+    for x, y1 in [(10, 19), (13, 22), (19, 20), (22, 17), (16, 16)]:
+        cv.vline(x, 11, y1, SYRUP)
+        cv.p(x, y1 + 1, SYRUP_D)
+        cv.vline(x + 1, 12, y1, SYRUP_D)
+    cv.p(11, 13, SYRUP_HI)
+    cv.p(20, 12, SYRUP_HI)
+    cv.rect(13, 3, 19, 7, BUTTER_D)
+    cv.rect(13, 3, 18, 6, BUTTER)
+    cv.hline(14, 17, 3, BUTTER_HI)
+    cv.vline(19, 4, 7, BUTTER_D)
+    return cv.img
+
+
+def make_french_toast() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#5A2E0C")
+    CRUST = c("#A8641E")
+    GOLD_D = c("#D9962E")
+    GOLD = c("#F2B84E")
+    LIGHT = c("#FFD98A")
+    HI = c("#FFF0C8")
+    SYRUP_D = c("#8A4A10")
+    SYRUP = c("#C8781E")
+    BUTTER = c("#FFE66D")
+    BUTTER_HI = c("#FFF7C4")
+    BUTTER_D = c("#E0B030")
+    cv.poly([(4, 12), (16, 4), (28, 12), (16, 22)], OUT)
+    cv.poly([(6, 12), (16, 6), (26, 12), (16, 20)], CRUST)
+    cv.poly([(8, 12), (16, 8), (24, 12), (16, 18)], GOLD_D)
+    cv.poly([(9, 12), (16, 9), (22, 12), (16, 17)], GOLD)
+    cv.poly([(11, 12), (16, 10), (19, 12), (16, 14)], LIGHT)
+    cv.poly([(3, 20), (16, 12), (29, 20), (16, 30)], OUT)
+    cv.poly([(5, 20), (16, 14), (27, 20), (16, 28)], CRUST)
+    cv.poly([(7, 20), (16, 15), (25, 20), (16, 26)], GOLD_D)
+    cv.poly([(8, 20), (16, 16), (23, 20), (16, 25)], GOLD)
+    cv.poly([(10, 20), (16, 17), (20, 20), (16, 23)], LIGHT)
+    for x, y in [(9, 20), (11, 19), (13, 18), (15, 18), (17, 18), (19, 19), (21, 20), (22, 21)]:
+        cv.p(x, y, SYRUP)
+        cv.p(x, y + 1, SYRUP_D)
+    for x, y in [(10, 21), (14, 20), (18, 20), (20, 22)]:
+        cv.p(x, y + 1, SYRUP)
+    cv.rect(14, 9, 18, 11, BUTTER)
+    cv.hline(14, 17, 9, BUTTER_HI)
+    cv.vline(18, 9, 11, BUTTER_D)
+    for x, y in [(8, 17), (12, 15), (20, 15), (24, 18), (16, 13)]:
+        cv.p(x, y, HI)
+    return cv.img
+
+
+def make_waffles() -> Image.Image:
+    cv = Canvas()
+    OUT = c("#4E2A0A")
+    SH = c("#B06E20")
+    MID = c("#E09A34")
+    GOLD = c("#F8BC52")
+    LIGHT = c("#FFD880")
+    POOL = c("#8A4A10")
+    POOL_HI = c("#C8781E")
+    BUTTER = c("#FFE66D")
+    BUTTER_HI = c("#FFF7C4")
+    BUTTER_D = c("#E0B030")
+    cv.ellipse(3, 5, 28, 29, OUT)
+    cv.ellipse(4, 6, 27, 28, SH)
+    cv.ellipse(5, 7, 26, 27, MID)
+    cv.ellipse(6, 8, 25, 26, GOLD)
+    for r in range(4):
+        for q in range(4):
+            px = 6 + q * 5 + (r % 2) * 2
+            py = 9 + r * 5
+            if ((px + 1.5 - 15.5) / 10.5) ** 2 + ((py + 1.5 - 17.0) / 10.5) ** 2 > 0.78:
+                continue
+            cv.rrect(px, py, px + 3, py + 3, 1, SH)
+            cv.rrect(px, py, px + 2, py + 2, 1, POOL)
+            cv.p(px, py, POOL_HI)
+    cv.rect(12, 10, 19, 15, POOL)
+    cv.rect(13, 11, 18, 14, BUTTER)
+    cv.hline(14, 17, 11, BUTTER_HI)
+    cv.vline(18, 12, 14, BUTTER_D)
+    for x, y in [(8, 8), (10, 7), (13, 7), (21, 10), (24, 14)]:
+        cv.p(x, y, LIGHT)
+    return cv.img
+
+
+def make_fish_and_chips() -> Image.Image:
+    cv = Canvas()
+    PLATE_OUT = c("#4A5560")
+    PLATE = c("#C8D2DC")
+    PLATE_HI = c("#EEF3F8")
+    cv.ellipse(2, 15, 30, 30, PLATE_OUT)
+    cv.ellipse(3, 16, 29, 29, PLATE)
+    cv.ellipse(5, 18, 24, 27, PLATE_HI)
+    FRY_OUT = c("#6A3E0C")
+    FRY_D = c("#D9962A")
+    FRY = c("#FFC94A")
+    FRY_HI = c("#FFE9A0")
+    for x0, y0, x1, y1 in [(19, 11, 23, 24), (23, 13, 27, 25), (16, 14, 20, 26), (21, 9, 25, 16)]:
+        cv.rect(x0, y0, x1, y1, FRY_OUT)
+        cv.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, FRY_D)
+        cv.vline(x0 + 1, y0 + 1, y1 - 1, FRY)
+        cv.vline(x0 + 2, y0 + 2, y1 - 2, FRY_HI)
+        cv.hline(x0 + 1, x1 - 1, y0 + 1, FRY)
+    BAT_OUT = c("#6A3E0C")
+    BAT_D = c("#C9881E")
+    BAT = c("#F2B43C")
+    BAT_L = c("#FFD874")
+    BAT_HI = c("#FFF0B8")
+    cv.ellipse(2, 5, 21, 21, BAT_OUT)
+    cv.ellipse(3, 6, 20, 20, BAT_D)
+    cv.ellipse(4, 7, 19, 19, BAT)
+    cv.ellipse(5, 7, 16, 15, BAT_L)
+    cv.ellipse(7, 8, 12, 11, BAT_HI)
+    for x, y in [(6, 16), (9, 17), (13, 16), (16, 14), (17, 11), (8, 12), (12, 13)]:
+        cv.p(x, y, BAT_D)
+    for x, y in [(7, 15), (11, 15), (15, 13), (5, 11)]:
+        cv.p(x, y, BAT_HI)
+    for x, y in [(4, 24), (7, 25), (11, 24)]:
+        cv.p(x, y, c("#6FBF3A"))
+        cv.p(x + 1, y, c("#9BE05A"))
+    return cv.img
+
+
+def make_seared_salmon() -> Image.Image:
+    cv = Canvas()
+    PLATE_OUT = c("#3A2E3E")
+    PLATE = c("#E8E0EA")
+    PLATE_SH = c("#B8AEC0")
+    cv.ellipse(2, 12, 30, 29, PLATE_OUT)
+    cv.ellipse(3, 13, 29, 28, PLATE)
+    cv.ellipse(5, 16, 26, 27, PLATE_SH)
+    cv.ellipse(5, 16, 25, 26, c("#F6F1F8"))
+    OUT = c("#7A2418")
+    CRUST = c("#B84A2A")
+    FISH = c("#FF8A6E")
+    FAT = c("#FFE0D2")
+    cv.poly([(5, 14), (22, 8), (28, 12), (11, 19)], OUT)
+    cv.poly([(6, 14), (22, 9), (27, 12), (11, 18)], CRUST)
+    cv.poly([(7, 14), (22, 10), (25, 12), (11, 17)], FISH)
+    for i in range(4):
+        x0 = 10 + i * 4
+        thick_line(cv, x0, 15 - i, x0 + 3, 11 - i, 1, FAT)
+    for x, y in [(9, 12), (13, 11), (17, 10), (21, 9)]:
+        cv.p(x, y, c("#FFB49C"))
+    BERRY_D = c("#8A1A2A")
+    BERRY = c("#E03A4A")
+    BERRY_HI = c("#FF8A90")
+    for bx, by in [(21, 21), (24, 19), (18, 23)]:
+        cv.ellipse(bx, by, bx + 3, by + 3, BERRY_D)
+        cv.ellipse(bx, by, bx + 2, by + 2, BERRY)
+        cv.p(bx, by, BERRY_HI)
+    for x, y in [(7, 22), (10, 24), (14, 21)]:
+        cv.p(x, y, c("#6FBF3A"))
+    return cv.img
+
+
+def make_roast_chicken() -> Image.Image:
+    cv = Canvas()
+    PLATE_OUT = c("#3E4E66")
+    PLATE = c("#DCE6F2")
+    PLATE_HI = c("#F4F8FD")
+    PLATE_SH = c("#A9B8CC")
+    cv.ellipse(1, 15, 31, 30, PLATE_OUT)
+    cv.ellipse(2, 16, 30, 29, PLATE)
+    cv.ellipse(4, 18, 26, 27, PLATE_HI)
+    cv.hline(6, 26, 28, PLATE_SH)
+    OUT = c("#4A2408")
+    SH = c("#9A5416")
+    MID = c("#C97A22")
+    GOLD = c("#E89A32")
+    LIGHT = c("#FFC45C")
+    HI = c("#FFE39A")
+    BONE = c("#F4EEDC")
+    BONE_OUT = c("#B8A98C")
+    cv.ellipse(5, 6, 27, 25, OUT)
+    cv.ellipse(6, 7, 26, 24, SH)
+    cv.ellipse(7, 8, 25, 23, MID)
+    cv.ellipse(8, 8, 22, 19, GOLD)
+    cv.ellipse(9, 8, 18, 14, LIGHT)
+    cv.ellipse(11, 8, 15, 11, HI)
+    for x, y in [(12, 14), (16, 16), (19, 13), (14, 19), (21, 18)]:
+        cv.p(x, y, SH)
+    for bx, by, left in [(23, 4, False), (3, 8, True)]:
+        cv.ellipse(bx, by, bx + 6, by + 8, OUT)
+        cv.ellipse(bx + 1, by + 1, bx + 5, by + 7, MID)
+        cv.ellipse(bx + 1, by + 1, bx + 3, by + 4, LIGHT)
+        bone_x = bx + (5 if not left else 0)
+        cv.rect(bone_x, by - 2, bone_x + 2, by, BONE_OUT)
+        cv.rect(bone_x, by - 2, bone_x + 1, by - 1, BONE)
+    for x, y in [(3, 24), (6, 25), (8, 24), (25, 22), (28, 21)]:
+        cv.p(x, y, c("#6FBF3A"))
+        cv.p(x + 1, y, c("#9BE05A"))
+    return cv.img
+
+
+def make_beef_stew() -> Image.Image:
+    cv = Canvas()
+    STEAM = c("#D8D2E0")
+    for x, y0, y1 in [(11, 1, 5), (16, 0, 4), (21, 1, 5)]:
+        for y in range(y0, y1 + 1):
+            xx = x + (1 if (y // 2) % 2 == 0 else 0)
+            cv.p(xx, y, STEAM)
+            cv.p(xx + 1, y + 1, STEAM)
+    OUT = c("#2E1608")
+    RIM = c("#B8672A")
+    RIM_L = c("#E89A4C")
+    RIM_D = c("#7A3C14")
+    BOWL = c("#8A4A1C")
+    BOWL_D = c("#5A2A0E")
+    BOWL_L = c("#B86A30")
+    bowl = Canvas()
+    bowl.ellipse(2, 8, 29, 32, OUT)
+    bowl.ellipse(3, 9, 28, 31, BOWL_D)
+    bowl.ellipse(4, 10, 27, 30, BOWL)
+    bowl.vline(6, 19, 26, BOWL_L)
+    bowl.vline(7, 21, 25, BOWL_L)
+    for y in range(0, 15):
+        for x in range(32):
+            bowl.px[x, y] = (0, 0, 0, 0)
+    cv.img.alpha_composite(bowl.img)
+    cv.ellipse(2, 7, 29, 16, OUT)
+    cv.ellipse(3, 8, 28, 15, RIM_D)
+    cv.ellipse(4, 9, 27, 14, RIM)
+    cv.hline(7, 22, 9, RIM_L)
+    ST_OUT = c("#3A1A08")
+    ST = c("#7A3A16")
+    cv.ellipse(6, 10, 25, 14, ST_OUT)
+    cv.ellipse(7, 10, 24, 13, ST)
+    BEEF_D = c("#5A2410")
+    BEEF = c("#8A3E1C")
+    BEEF_L = c("#B0522A")
+    CARROT_D = c("#C8561A")
+    CARROT = c("#FF8A2A")
+    CARROT_L = c("#FFB45C")
+    POTATO = c("#F2D27A")
+    POTATO_HI = c("#FFF0B8")
+    for x, y in [(9, 10), (12, 12), (18, 10), (21, 12)]:
+        cv.rect(x, y, x + 2, y + 1, BEEF)
+        cv.p(x, y, BEEF_L)
+        cv.p(x + 2, y + 1, BEEF_D)
+    for x, y in [(14, 10), (23, 10), (7, 12)]:
+        cv.rect(x, y, x + 1, y + 1, CARROT)
+        cv.p(x, y, CARROT_L)
+        cv.p(x + 1, y + 1, CARROT_D)
+    for x, y in [(10, 12), (16, 12), (20, 13)]:
+        cv.rect(x, y, x + 2, y + 1, POTATO)
+        cv.p(x, y, POTATO_HI)
+    for x, y in [(15, 10), (19, 12), (8, 10), (24, 13), (13, 13)]:
+        cv.p(x, y, c("#6FBF3A"))
+    return cv.img
+
+
+def make_veggie_stir_fry() -> Image.Image:
+    cv = Canvas()
+    PLATE_OUT = c("#3A4452")
+    PLATE = c("#E2E8F0")
+    PLATE_SH = c("#B4C0CE")
+    cv.ellipse(2, 8, 30, 29, PLATE_OUT)
+    cv.ellipse(3, 9, 29, 28, PLATE)
+    cv.ellipse(5, 12, 26, 26, PLATE_SH)
+    cv.ellipse(5, 12, 25, 25, c("#F3F6FA"))
+    GREEN_D = c("#2E6A18")
+    GREEN = c("#5EA82C")
+    GREEN_L = c("#9BE05A")
+    CARROT_D, CARROT, CARROT_L = c("#B84A12"), c("#FF8A2A"), c("#FFB45C")
+    BEET_D, BEET, BEET_L = c("#5A1450"), c("#9A2A86"), c("#D46ABA")
+    MUSH_D, MUSH, MUSH_L = c("#5A3A22"), c("#9A6A44"), c("#D0A47A")
+    WHEAT_D, WHEAT, WHEAT_L = c("#A8701C"), c("#E0A838"), c("#FFD67A")
+    cv.ellipse(7, 10, 24, 22, GREEN_D)
+    cv.ellipse(8, 11, 23, 21, GREEN)
+    for x, y in [(10, 12), (13, 11), (17, 13), (20, 12), (11, 17), (15, 18), (19, 17), (21, 15), (9, 15)]:
+        cv.p(x, y, GREEN_L)
+    for bx, by in [(9, 13), (18, 15), (13, 19)]:
+        cv.ellipse(bx, by, bx + 4, by + 3, CARROT_D)
+        cv.ellipse(bx, by, bx + 3, by + 2, CARROT)
+        cv.p(bx + 1, by, CARROT_L)
+    for x, y in [(15, 11), (8, 17), (21, 11), (16, 21)]:
+        cv.rect(x, y, x + 3, y + 2, BEET_D)
+        cv.rect(x, y, x + 2, y + 1, BEET)
+        cv.p(x, y, BEET_L)
+    for x, y in [(12, 14), (20, 19), (10, 20)]:
+        cv.rect(x, y, x + 3, y + 1, MUSH_D)
+        cv.rect(x, y, x + 2, y, MUSH)
+        cv.p(x + 1, y, (MUSH_L))
+    for x, y, length in [(14, 12, 4), (18, 18, 4), (12, 22, 3)]:
+        for i in range(length):
+            cv.p(x + i, y + (i % 2), WHEAT)
+            cv.p(x + i, y + 1 + (i % 2), WHEAT_D)
+        cv.p(x, y, WHEAT_L)
+    for x, y in [(11, 11), (16, 15), (22, 17), (14, 16), (19, 22)]:
+        cv.p(x, y, c("#FFF0C8"))
+    return cv.img
+
+
+def make_loaded_fries() -> Image.Image:
+    cv = Canvas()
+    CARTON_OUT = c("#6A0E14")
+    CARTON_D = c("#B01E26")
+    CARTON = c("#E0323A")
+    CARTON_L = c("#FF6A64")
+    FRY_OUT = c("#6A3E0C")
+    FRY_D = c("#D9962A")
+    FRY = c("#FFC94A")
+    FRY_HI = c("#FFE9A0")
+    for x0, y0, x1, y1 in [(8, 3, 12, 20), (12, 1, 16, 20), (16, 2, 20, 20), (20, 5, 24, 20), (10, 6, 14, 20), (18, 6, 22, 20)]:
+        cv.rect(x0, y0, x1, y1, FRY_OUT)
+        cv.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, FRY_D)
+        cv.vline(x0 + 1, y0 + 1, y1 - 1, FRY)
+        cv.vline(x0 + 2, y0 + 2, y1 - 2, FRY_HI)
+        cv.hline(x0 + 1, x1 - 1, y0 + 1, FRY)
+    cv.poly([(7, 12), (25, 12), (23, 30), (9, 30)], CARTON_OUT)
+    cv.poly([(8, 13), (24, 13), (22, 29), (10, 29)], CARTON_D)
+    cv.poly([(9, 13), (23, 13), (22, 22), (10, 22)], CARTON)
+    cv.hline(9, 23, 12, CARTON_L)
+    CH_D = c("#C98613")
+    CH = c("#FFD23F")
+    CH_L = c("#FFEE9A")
+    for x, y0, y1 in [(9, 8, 16), (10, 7, 19), (11, 8, 15), (13, 6, 17), (14, 5, 20), (15, 6, 16), (17, 7, 18), (18, 6, 21), (19, 8, 16), (21, 7, 18), (22, 9, 15)]:
+        cv.vline(x, y0, y1, CH)
+    for x, y in [(10, 8), (14, 6), (18, 7), (21, 8), (13, 7), (17, 8)]:
+        cv.p(x, y, CH_L)
+    cv.hline(9, 22, 15, CH_D)
+    BACON_D = c("#7A2412")
+    BACON = c("#D8562A")
+    for x, y in [(11, 22), (14, 24), (18, 23), (20, 25), (12, 26), (16, 26)]:
+        cv.rect(x, y, x + 1, y, BACON_D)
+        cv.p(x, y, BACON)
+    for x, y in [(13, 22), (17, 25), (21, 22), (10, 24), (15, 27)]:
+        cv.p(x, y, c("#7CD14A"))
+    return cv.img
+
+
+def make_gourmet_meal() -> Image.Image:
+    cv = Canvas()
+    RIM_OUT = c("#6A4A12")
+    RIM_D = c("#B8862A")
+    RIM = c("#FFD75E")
+    RIM_HI = c("#FFF3B8")
+    PLATE = c("#F6F1E6")
+    PLATE_SH = c("#D8D0C0")
+    cv.ellipse(1, 9, 31, 30, RIM_OUT)
+    cv.ellipse(2, 10, 30, 29, RIM_D)
+    cv.ellipse(3, 11, 29, 28, RIM)
+    cv.ellipse(4, 12, 28, 27, PLATE)
+    cv.ellipse(6, 14, 26, 25, PLATE_SH)
+    cv.ellipse(6, 14, 25, 24, c("#FBF8F0"))
+    cv.hline(8, 16, 12, RIM_HI)
+    cv.p(10, 11, RIM_HI)
+    cv.p(20, 11, RIM_HI)
+    ST_OUT = c("#3A1408")
+    ST_D = c("#6E2A12")
+    ST = c("#9A4220")
+    ST_L = c("#C25E30")
+    GRILL = c("#3A1408")
+    cv.ellipse(7, 11, 21, 22, ST_OUT)
+    cv.ellipse(8, 12, 20, 21, ST_D)
+    cv.ellipse(9, 12, 20, 20, ST)
+    cv.ellipse(10, 12, 17, 16, ST_L)
+    for x0 in (12, 16, 20):
+        for j in range(5):
+            cv.p(x0 - j, 12 + j, GRILL)
+            cv.p(x0 - j + 1, 12 + j, ST_D)
+    CARROT_D, CARROT, CARROT_L = c("#B84A12"), c("#FF8A2A"), c("#FFB45C")
+    for bx, by in [(20, 19), (23, 17), (21, 22)]:
+        cv.ellipse(bx, by, bx + 3, by + 2, CARROT_D)
+        cv.ellipse(bx, by, bx + 2, by + 1, CARROT)
+        cv.p(bx, by, CARROT_L)
+    GREEN_D, GREEN, GREEN_L = c("#2E6A18"), c("#5EA82C"), c("#9BE05A")
+    for x, y in [(7, 20), (9, 22), (12, 23), (15, 24)]:
+        cv.ellipse(x, y, x + 4, y + 2, GREEN_D)
+        cv.ellipse(x + 1, y, x + 3, y + 1, GREEN)
+        cv.p(x + 1, y, GREEN_L)
+    cv.ellipse(23, 14, 26, 17, c("#8A1A2A"))
+    cv.ellipse(23, 14, 25, 16, c("#E03A4A"))
+    cv.p(23, 14, c("#FF8A90"))
+    GOLD = c("#FFD75E")
+    GOLD_HI = c("#FFF7D0")
+    cv.p(27, 4, GOLD)
+    cv.p(26, 5, GOLD)
+    cv.p(28, 5, GOLD)
+    cv.p(27, 6, GOLD)
+    cv.p(27, 3, GOLD)
+    cv.p(27, 7, GOLD)
+    cv.p(25, 5, GOLD)
+    cv.p(29, 5, GOLD)
+    cv.p(27, 5, GOLD_HI)
+    return cv.img
+
+
+def make_pan_item() -> Image.Image:
+    cv = Canvas()
+    P_OUT = c("#0E0C12")
+    P_DARK = c("#23202C")
+    P_BASE = c("#353147")
+    RIM_M = c("#514B66")
+    P_LIGHT = c("#6A637F")
+    P_HI = c("#9A92B8")
+    WOOD = c("#6B4529")
+    WOOD_L = c("#9A6A40")
+    WOOD_HI = c("#C99660")
+    BRASS = c("#D99A2E")
+    BRASS_L = c("#FFD75E")
+    thick_line(cv, 24, 9, 30, 3, 3, P_OUT)
+    thick_line(cv, 24, 9, 30, 3, 1, WOOD_L)
+    cv.p(27, 6, WOOD_HI)
+    cv.ellipse(2, 7, 26, 30, P_OUT)
+    cv.ellipse(3, 8, 25, 29, RIM_M)
+    cv.ellipse(4, 9, 24, 28, P_LIGHT)
+    cv.ellipse(5, 10, 23, 27, P_BASE)
+    cv.ellipse(6, 11, 22, 26, P_DARK)
+    cv.ellipse(8, 12, 20, 22, c("#1B1824"))
+    cv.ellipse(6, 10, 13, 15, P_HI)
+    cv.ellipse(7, 11, 12, 14, P_LIGHT)
+    cv.p(6, 12, c("#FFFFFF"))
+    cv.p(7, 10, c("#FFFFFF"))
+    cv.p(23, 9, BRASS)
+    cv.p(24, 8, BRASS_L)
+    cv.p(24, 9, BRASS)
+    return cv.img
+
+
+# ---------------------------------------------------------------------------
+# Oven cooking: cookware textures, 3D models, item definitions, mock-up
+# ---------------------------------------------------------------------------
+
+COOKED_DISH_LABELS = [
+    ("fried_egg", "Fried Egg", "4s"),
+    ("bacon", "Bacon", "5s"),
+    ("cheesy_omelette", "Cheesy Omelette", "6s"),
+    ("hash_browns", "Hash Browns", "6s"),
+    ("pancakes", "Pancakes", "6s"),
+    ("french_toast", "French Toast", "5s"),
+    ("waffles", "Waffles", "7s"),
+    ("fish_and_chips", "Fish and Chips", "8s"),
+    ("seared_salmon", "Seared Salmon", "7s"),
+    ("roast_chicken", "Roast Chicken", "9s"),
+    ("beef_stew", "Hearty Beef Stew", "9s"),
+    ("veggie_stir_fry", "Veggie Stir-Fry", "7s"),
+    ("loaded_fries", "Loaded Fries", "8s"),
+    ("gourmet_meal", "Gourmet Meal", "12s"),
+]
+
+
+def make_cookware_textures() -> tuple[dict[str, Image.Image], dict[str, Image.Image]]:
+    """Builds the 16x16 face textures for the Oven and Frying Pan models."""
+    IRON_D = c("#17141C")
+    IRON = c("#262230")
+    IRON_M = c("#312C3E")
+    IRON_L = c("#454056")
+    IRON_HI = c("#5E5878")
+    BRASS_D = c("#9A6A1C")
+    BRASS = c("#D99A2E")
+    BRASS_L = c("#FFD75E")
+    GLOW_D = c("#7A1A08")
+    GLOW = c("#E8521A")
+    GLOW_L = c("#FFB43A")
+    EMBER = c("#FFE66D")
+
+    # ---- Oven faces ----
+    front = Canvas(16, 16)
+    front.rect(0, 0, 15, 15, IRON)
+    front.hline(0, 15, 0, IRON_L)
+    front.hline(0, 15, 15, IRON_D)
+    front.vline(0, 0, 15, IRON_M)
+    front.vline(15, 0, 15, IRON_D)
+    front.rect(1, 1, 14, 3, IRON_D)
+    for kx in (2, 7, 12):
+        front.rect(kx, 1, kx + 1, 3, BRASS_D)
+        front.rect(kx, 1, kx + 1, 2, BRASS)
+        front.p(kx, 1, BRASS_L)
+    front.hline(1, 14, 4, IRON_L)
+    front.rect(3, 6, 12, 12, IRON_D)
+    front.rect(4, 7, 11, 11, IRON_L)
+    front.rect(5, 8, 10, 11, GLOW_D)
+    front.rect(5, 9, 10, 11, GLOW)
+    front.rect(6, 10, 9, 11, GLOW_L)
+    front.p(6, 10, EMBER)
+    front.p(9, 11, EMBER)
+    front.p(8, 9, GLOW_L)
+    front.rect(4, 4, 11, 5, BRASS_D)
+    front.hline(4, 11, 4, BRASS_L)
+    front.hline(5, 10, 5, BRASS)
+    front.hline(1, 14, 14, IRON_D)
+    front.hline(2, 13, 13, IRON_M)
+
+    side = Canvas(16, 16)
+    side.rect(0, 0, 15, 15, IRON)
+    side.hline(0, 15, 0, IRON_L)
+    side.hline(0, 15, 15, IRON_D)
+    side.vline(0, 0, 15, IRON_M)
+    side.vline(15, 0, 15, IRON_D)
+    side.rect(1, 1, 14, 14, IRON)
+    side.hline(2, 13, 2, IRON_M)
+    for y in (5, 7, 9):
+        side.hline(4, 11, y, IRON_D)
+        side.hline(4, 11, y + 1, IRON_L)
+    side.hline(1, 14, 14, IRON_D)
+    side.hline(1, 14, 13, IRON_M)
+    for x, y in [(2, 2), (12, 2), (2, 12), (12, 12), (2, 5), (12, 5)]:
+        side.rect(x, y, x + 1, y + 1, IRON_L)
+        side.p(x, y, IRON_HI)
+
+    top = Canvas(16, 16)
+    top.rect(0, 0, 15, 15, IRON_D)
+    top.rect(1, 1, 14, 14, IRON_M)
+    top.rect(2, 2, 13, 13, IRON)
+    top.ellipse(3, 3, 12, 12, IRON_D)
+    top.ellipse(4, 4, 11, 11, IRON_L)
+    top.ellipse(5, 5, 10, 10, IRON)
+    top.ellipse(6, 6, 9, 9, IRON_D)
+    top.ellipse(7, 7, 8, 8, GLOW)
+    for x, y in [(4, 7), (11, 8), (7, 4), (8, 11)]:
+        top.p(x, y, GLOW_D)
+    top.p(5, 6, IRON_HI)
+    top.p(6, 5, IRON_HI)
+    for x, y in [(1, 1), (13, 1), (1, 13), (13, 13)]:
+        top.rect(x, y, x + 1, y + 1, BRASS_D)
+        top.p(x, y, BRASS_L)
+
+    bottom = Canvas(16, 16)
+    bottom.rect(0, 0, 15, 15, IRON_D)
+    bottom.rect(1, 1, 14, 14, c("#121018"))
+    bottom.hline(1, 14, 1, IRON)
+    bottom.vline(1, 1, 14, IRON)
+    bottom.hline(1, 14, 14, c("#0C0A12"))
+    bottom.vline(14, 1, 14, c("#0C0A12"))
+    for x, y in [(2, 2), (12, 2), (2, 12), (12, 12)]:
+        bottom.rect(x, y, x + 1, y + 1, c("#1E1A26"))
+
+    rim = Canvas(16, 16)
+    rim.rect(0, 0, 15, 15, IRON_M)
+    for y in (0, 1):
+        rim.hline(0, 15, y, IRON_HI)
+    for y in (2, 3, 4):
+        rim.hline(0, 15, y, IRON_L)
+    for y in (5, 6, 7, 8):
+        rim.hline(0, 15, y, IRON_M)
+    for y in (12, 13, 14):
+        rim.hline(0, 15, y, IRON_D)
+    rim.hline(0, 15, 15, c("#0F0D14"))
+    for x in range(0, 16, 4):
+        rim.p(x, 3, IRON_HI)
+
+    # ---- Pan faces ----
+    P_DARK = c("#1B1824")
+    P_BASE = c("#2C2838")
+    P_MID = c("#3A3548")
+    P_LIGHT = c("#514B66")
+    P_HI = c("#6A637F")
+    RIM_M = c("#514B66")
+    RIM_L = c("#6A637F")
+    RIM_HI = c("#9A92B8")
+
+    pan_floor = Canvas(16, 16)
+    pan_floor.rect(0, 0, 15, 15, P_BASE)
+    for x, y in [(2, 3), (4, 8), (7, 2), (10, 5), (12, 10), (5, 12), (9, 13), (13, 3), (3, 6), (11, 14)]:
+        pan_floor.p(x, y, P_MID)
+    for x, y in [(8, 4), (3, 10), (12, 7), (6, 14)]:
+        pan_floor.p(x, y, P_LIGHT)
+    pan_floor.hline(0, 15, 0, P_DARK)
+    pan_floor.vline(0, 0, 15, P_DARK)
+    pan_floor.hline(0, 15, 15, P_DARK)
+    pan_floor.vline(15, 0, 15, P_DARK)
+
+    pan_wall = Canvas(16, 16)
+    pan_wall.rect(0, 0, 15, 15, P_MID)
+    pan_wall.hline(0, 15, 0, P_HI)
+    pan_wall.hline(0, 15, 1, P_LIGHT)
+    for y in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
+        pan_wall.hline(0, 15, y, P_MID)
+    for y in (12, 13):
+        pan_wall.hline(0, 15, y, P_BASE)
+    for y in (14, 15):
+        pan_wall.hline(0, 15, y, P_DARK)
+
+    pan_rim = Canvas(16, 16)
+    pan_rim.rect(0, 0, 15, 15, RIM_M)
+    pan_rim.hline(0, 15, 0, RIM_L)
+    pan_rim.hline(0, 15, 15, P_BASE)
+    for x, y in [(3, 4), (9, 7), (13, 3), (5, 11), (11, 12), (1, 8)]:
+        pan_rim.p(x, y, RIM_L)
+    pan_rim.p(7, 5, RIM_HI)
+
+    WOOD_D = c("#3A2316")
+    WOOD = c("#6B4529")
+    WOOD_L = c("#9A6A40")
+    WOOD_HI = c("#C99660")
+    pan_handle = Canvas(16, 16)
+    pan_handle.rect(0, 0, 15, 15, WOOD)
+    pan_handle.hline(0, 15, 0, WOOD_HI)
+    pan_handle.hline(0, 15, 1, WOOD_L)
+    pan_handle.hline(0, 15, 2, WOOD_L)
+    pan_handle.hline(0, 15, 3, WOOD)
+    for y in (11, 12, 13, 14):
+        pan_handle.hline(0, 15, y, WOOD_D)
+    pan_handle.hline(0, 15, 15, c("#1A0E08"))
+    pan_handle.rect(3, 0, 4, 15, BRASS_D)
+    pan_handle.vline(3, 0, 15, BRASS)
+    pan_handle.p(3, 1, BRASS_L)
+    pan_handle.rect(9, 6, 10, 8, BRASS_D)
+    pan_handle.p(9, 6, BRASS_L)
+    pan_handle.p(9, 7, BRASS)
+
+    oven = {"front": front.img, "side": side.img, "top": top.img, "bottom": bottom.img, "rim": rim.img}
+    pan = {"floor": pan_floor.img, "wall": pan_wall.img, "rim": pan_rim.img, "handle": pan_handle.img}
+    return oven, pan
+
+
+def _full_face(texture: str) -> dict:
+    """A model face that stretches its 16x16 texture over the whole face."""
+    return {"texture": texture, "uv": [0, 0, 16, 16]}
+
+
+def _all_faces(texture: str) -> dict:
+    return {name: _full_face(texture) for name in ("north", "south", "east", "west", "up", "down")}
+
+
+def build_oven_model() -> dict:
+    """3D model of the Oven: four legs, a cast-iron body and an overhanging cooktop slab.
+
+    Model front is north. 0..16 px maps to one block, so the cooktop surface
+    sits at y = 14 px = 0.875 blocks above the oven base.
+    """
+
+    def box(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, faces: dict) -> dict:
+        return {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": faces}
+
+    leg = _all_faces("#side")
+    elements = [
+        # Legs sink 0.2 px into the body so that no faces share a plane.
+        box(1.5, 0, 1.5, 3.5, 1.2, 3.5, leg),
+        box(12.5, 0, 1.5, 14.5, 1.2, 3.5, leg),
+        box(1.5, 0, 12.5, 3.5, 1.2, 14.5, leg),
+        box(12.5, 0, 12.5, 14.5, 1.2, 14.5, leg),
+        # Body: north is the oven front. The top rises 0.05 px into the slab.
+        box(1, 1, 1, 15, 12.05, 15, {
+            "north": _full_face("#front"),
+            "south": _full_face("#side"),
+            "east": _full_face("#side"),
+            "west": _full_face("#side"),
+            "up": _full_face("#top"),
+            "down": _full_face("#bottom"),
+        }),
+        # Overhanging cooktop slab: 0.5..15.5 px wide, 12..14 px high.
+        box(0.5, 12, 0.5, 15.5, 14, 15.5, {
+            "north": _full_face("#rim"),
+            "south": _full_face("#rim"),
+            "east": _full_face("#rim"),
+            "west": _full_face("#rim"),
+            "up": _full_face("#top"),
+            "down": _full_face("#bottom"),
+        }),
+    ]
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {
+            "particle": "foodpack:block/cook/oven_side",
+            "front": "foodpack:block/cook/oven_front",
+            "side": "foodpack:block/cook/oven_side",
+            "top": "foodpack:block/cook/oven_top",
+            "bottom": "foodpack:block/cook/oven_bottom",
+            "rim": "foodpack:block/cook/oven_rim",
+        },
+        "elements": elements,
+    }
+
+
+def build_pan_model() -> dict:
+    """3D model of the Frying Pan: an octagonal skillet with a wooden handle.
+
+    The pan is 14 px across with walls 2 px tall. The four diagonal corner
+    walls are separate boxes rotated 45 degrees around the model centre.
+    The handle points to +X (east). The pan floor bottom is at y = 0 so the
+    pan rests on the cooktop at y = 14 px in the resource-pack model.
+    """
+
+    def box(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, faces: dict, rotation: dict | None = None) -> dict:
+        element = {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": faces}
+        if rotation is not None:
+            element["rotation"] = rotation
+        return element
+
+    def corner(angle: int) -> dict:
+        return {"origin": [8, 8, 8], "axis": "y", "angle": angle, "rescale": False}
+
+    floor = _all_faces("#floor")
+    wall = _all_faces("#wall")
+    rim = _all_faces("#rim")
+    handle = _all_faces("#handle")
+    elements = [
+        # Octagonal floor, 1 px thick.
+        box(1, 0, 4, 15, 1, 12, floor),
+        box(4, 0, 1, 12, 1, 4, floor),
+        box(4, 0, 12, 12, 1, 15, floor),
+        box(2.6, 0, 2.6, 4, 1, 4, floor),
+        box(12, 0,2.6, 13.4, 1, 4, floor),
+        box(2.6, 0, 12, 4, 1, 13.4, floor),
+        box(12, 0, 12, 13.4, 1, 13.4, floor),
+        # Straight walls, 1 px thick and 2 px tall (the corner walls rise to 2.05 px).
+        box(4, 1, 1, 12, 3, 2, wall),
+        box(4, 1, 14, 12, 3, 15, wall),
+        box(1, 1, 4, 2, 3, 12, wall),
+        box(14, 1, 4, 15, 3, 12, wall),
+        # Diagonal corner walls: the north boxes rotate to north-west (+45) and
+        # north-east (-45); the south boxes rotate to south-east (+45) and south-west (-45).
+        box(5.6, 1, 0.222, 10.4, 3.05, 1.222, wall, corner(45)),
+        box(5.6, 1, 0.222, 10.4, 3.05, 1.222, wall, corner(-45)),
+        box(5.6, 1, 14.778, 10.4, 3.05, 15.778, wall, corner(45)),
+        box(5.6, 1, 14.778, 10.4, 3.05, 15.778, wall, corner(-45)),
+        # Handle: neck, wooden grip and end cap.
+        box(14, 2, 7.4, 16.5, 3.2, 8.6, rim),
+        box(16.5, 1.8, 6.9, 24, 3.4, 9.1, handle),
+        box(24, 2.2, 7.3, 24.6, 3.0, 8.7, rim),
+    ]
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {
+            "particle": "foodpack:block/cook/pan_wall",
+            "floor": "foodpack:block/cook/pan_floor",
+            "wall": "foodpack:block/cook/pan_wall",
+            "rim": "foodpack:block/cook/pan_rim",
+            "handle": "foodpack:block/cook/pan_handle",
+        },
+        "elements": elements,
+    }
+
+
+def write_food_item_assets() -> None:
+    """Saves the item models of all 19 foods and the cookie item definition that selects them."""
+    root = PACK / "assets" / "foodpack"
+    models_dir = root / "models" / "item"
+    models_dir.mkdir(parents=True, exist_ok=True)
+    for food_id in FOOD_IDS:
+        model = {"parent": "minecraft:item/generated", "textures": {"layer0": f"foodpack:item/{food_id}"}}
+        (models_dir / f"{food_id}.json").write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8")
+    cookie_dir = PACK / "assets" / "minecraft" / "items"
+    cookie_dir.mkdir(parents=True, exist_ok=True)
+    cookie = {
+        "model": {
+            "type": "minecraft:select",
+            "property": "minecraft:custom_model_data",
+            "index": 0,
+            "cases": [
+                {"when": food_id, "model": {"type": "minecraft:model", "model": f"foodpack:item/{food_id}"}}
+                for food_id in FOOD_IDS
+            ],
+            "fallback": {"type": "minecraft:model", "model": "minecraft:item/cookie"},
+        }
+    }
+    (cookie_dir / "cookie.json").write_text(json.dumps(cookie, indent=2) + "\n", encoding="utf-8")
+
+
+def write_cookware_assets(oven_textures: dict[str, Image.Image], pan_textures: dict[str, Image.Image]) -> None:
+    """Saves cookware textures, the Oven and Pan models, item definitions and the pan icon model."""
+    root = PACK / "assets" / "foodpack"
+    tex_dir = root / "textures" / "block" / "cook"
+    block_models_dir = root / "models" / "block" / "cook"
+    item_models_dir = root / "models" / "item"
+    for directory in (tex_dir, block_models_dir, item_models_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+    for name, img in oven_textures.items():
+        img.save(tex_dir / f"oven_{name}.png")
+    for name, img in pan_textures.items():
+        img.save(tex_dir / f"pan_{name}.png")
+    (block_models_dir / "oven.json").write_text(json.dumps(build_oven_model(), indent=2) + "\n", encoding="utf-8")
+    (block_models_dir / "pan.json").write_text(json.dumps(build_pan_model(), indent=2) + "\n", encoding="utf-8")
+    # Item model ids used by the item_model component of the cookware items and displays.
+    definitions = {
+        "cook/oven": "foodpack:block/cook/oven",
+        "cook/pan": "foodpack:block/cook/pan",
+        "item/pan": "foodpack:item/pan",
+    }
+    for rel, model in definitions.items():
+        path = root / "items" / f"{rel}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"model": {"type": "minecraft:model", "model": model}}, indent=2) + "\n", encoding="utf-8")
+    # Inventory icon model for the Frying Pan item (texture: textures/item/pan.png).
+    pan_model = {"parent": "minecraft:item/generated", "textures": {"layer0": "foodpack:item/pan"}}
+    (item_models_dir / "pan.json").write_text(json.dumps(pan_model, indent=2) + "\n", encoding="utf-8")
+
+
+def make_pan_top_view() -> Image.Image:
+    """Top-down view of the pan used only in the cooking mock-up."""
+    cv = Canvas()
+    OUT = c("#0E0C12")
+    DARK = c("#2C2838")
+    BASE = c("#3A3548")
+    LIGHT = c("#9A92B8")
+    RIM = c("#514B66")
+    RIM_L = c("#8A82A6")
+    WOOD_D = c("#3A2316")
+    WOOD = c("#6B4529")
+    WOOD_L = c("#9A6A40")
+    WOOD_HI = c("#C99660")
+    BRASS = c("#D99A2E")
+    BRASS_L = c("#FFD75E")
+    # Handle points east.
+    cv.rect(23, 14, 31, 17, WOOD_D)
+    cv.rect(23, 14, 30, 16, WOOD)
+    cv.hline(24, 29, 14, WOOD_L)
+    cv.hline(26, 29, 15, WOOD_HI)
+    cv.rect(22, 13, 23, 18, BRASS)
+    cv.p(22, 13, BRASS_L)
+    cv.ellipse(0, 3, 27, 28, OUT)
+    cv.ellipse(1, 4, 26, 27, RIM)
+    cv.ellipse(2, 5, 25, 26, DARK)
+    cv.ellipse(3, 6, 24, 25, RIM_L)
+    cv.ellipse(4, 7, 23, 24, RIM)
+    cv.ellipse(5, 8, 22, 23, BASE)
+    cv.ellipse(6, 9, 21, 22, DARK)
+    cv.ellipse(8, 10, 19, 20, c("#23202C"))
+    cv.p(7, 10, LIGHT)
+    cv.p(8, 9, LIGHT)
+    cv.p(9, 9, RIM_L)
+    return cv.img
+
+
+def draw_texture_quad(dest: Image.Image, tex: Image.Image, p0, p1, p3, shade: float = 1.0) -> None:
+    """Draws tex on dest over the parallelogram p0, p0+u (p1), p0+v (p3)."""
+    src = tex.convert("RGBA")
+    tw, th = src.size
+    px = src.load()
+    dpx = dest.load()
+    ux, uy = p1[0] - p0[0], p1[1] - p0[1]
+    vx, vy = p3[0] - p0[0], p3[1] - p0[1]
+    det = ux * vy - uy * vx
+    if abs(det) < 1.0e-9:
+        return
+    corners = [(p0[0], p0[1]), (p1[0], p1[1]), (p3[0], p3[1]), (p1[0] + vx, p1[1] + vy)]
+    x0 = max(0, int(min(pt[0] for pt in corners)) - 1)
+    x1 = min(dest.size[0] - 1, int(max(pt[0] for pt in corners)) + 1)
+    y0 = max(0, int(min(pt[1] for pt in corners)) - 1)
+    y1 = min(dest.size[1] - 1, int(max(pt[1] for pt in corners)) + 1)
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            dx, dy = x - p0[0], y - p0[1]
+            a = (dx * vy - dy * vx) / det
+            b = (ux * dy - uy * dx) / det
+            if 0.0 <= a < 1.0 and 0.0 <= b < 1.0:
+                tx = min(tw - 1, int(a * tw))
+                ty = min(th - 1, int(b * th))
+                r, g, bl, al = px[tx, ty]
+                if al == 0:
+                    continue
+                r = min(255, int(r * shade))
+                g = min(255, int(g * shade))
+                bl = min(255, int(bl * shade))
+                old = dpx[x, y]
+                if al < 255:
+                    fa = al / 255.0
+                    r = int(r * fa + old[0] * (1.0 - fa))
+                    g = int(g * fa + old[1] * (1.0 - fa))
+                    bl = int(bl * fa + old[2] * (1.0 - fa))
+                dpx[x, y] = (r, g, bl, 255)
+
+
+def make_cooking_preview(dishes: dict[str, Image.Image], pan_item: Image.Image, oven_tex: dict[str, Image.Image]) -> Image.Image:
+    """README mock-up: the placed oven with the pan on top, and the 14 oven dishes."""
+    width, height = 1000, 700
+    img = Image.new("RGBA", (width, height), c("#10201F"))
+    d = ImageDraw.Draw(img)
+    for y in range(0, height, 16):
+        for x in range(0, width, 16):
+            if ((x // 16) + (y // 16)) % 2 == 0:
+                d.rectangle((x, y, x + 15, y + 15), fill=c("#132524"))
+    title_font = ImageFont.truetype(str(ROOT / "tools" / "fonts" / "PressStart2P-Regular.ttf"), 19)
+    label_font = ImageFont.truetype(str(ROOT / "tools" / "fonts" / "VT323-Regular.ttf"), 28)
+    text_font = ImageFont.truetype(str(ROOT / "tools" / "fonts" / "VT323-Regular.ttf"), 19)
+    d.rounded_rectangle((16, 14, width - 17, height - 15), radius=14, fill=c("#152A2B"), outline=c("#E3A53A"), width=3)
+    d.rounded_rectangle((22, 20, width - 23, height - 21), radius=10, outline=c("#8C5B22"), width=1)
+    title = "CUSTOM COOKING: OVEN + FRYING PAN"
+    tb = d.textbbox((0, 0), title, font=title_font)
+    d.text(((width - (tb[2] - tb[0])) // 2, 32), title, font=title_font, fill=c("#FFD66B"))
+    sub = "Place the Oven, put the Frying Pan on top, right-click it. 14 dishes in the Recipe Book."
+    sb = d.textbbox((0, 0), sub, font=text_font)
+    d.text(((width - (sb[2] - sb[0])) // 2, 60), sub, font=text_font, fill=c("#B9D6CF"))
+
+    # ---- left panel: the placed oven with the pan on its cooktop ----
+    d.rounded_rectangle((34, 92, 446, 676), radius=12, fill=c("#122425"), outline=c("#3C6A62"), width=2)
+    scene = Image.new("RGBA", (412, 470), (0, 0, 0, 0))
+    S = 150
+    ox, oy = 72, 392
+    depth_x, depth_y = 0.55 * S, -0.45 * S
+    a = (ox, oy - S)
+    b = (ox + S, oy - S)
+    cp = (b[0] + depth_x, b[1] + depth_y)
+    dp = (a[0] + depth_x, a[1] + depth_y)
+    draw_texture_quad(scene, oven_tex["front"].resize((S, S), Image.Resampling.NEAREST), a, b, (ox, oy))
+    draw_texture_quad(scene, oven_tex["top"].resize((S, S), Image.Resampling.NEAREST), dp, cp, a)
+    draw_texture_quad(scene, oven_tex["side"].resize((S, S), Image.Resampling.NEAREST), b, cp, (b[0], b[1] + S), 0.72)
+
+    def mix(p, q, t):
+        return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+
+    back_l = mix(dp, a, 0.06)
+    back_r = mix(cp, b, 0.06)
+    front_l = mix(dp, a, 0.94)
+    front_r = mix(cp, b, 0.94)
+    p0 = mix(back_l, back_r, 0.07)
+    p1 = mix(back_l, back_r, 0.93)
+    p3 = mix(front_l, front_r, 0.07)
+    draw_texture_quad(scene, make_pan_top_view().resize((160, 160), Image.Resampling.NEAREST), p0, p1, p3)
+    img.alpha_composite(scene, (34, 96))
+    d.text((52, 570), "Placed oven with pan on top (hitbox 0.9 x 1.0)", font=text_font, fill=c("#B9D6CF"))
+    d.text((52, 594), "Oven, cooktop, pan and handle are custom models.", font=text_font, fill=c("#8FB3AC"))
+    icon = Image.new("RGBA", (380, 64), (0, 0, 0, 0))
+    S2 = 40
+    ox2, oy2 = 10, 54
+    dx2, dy2 = 0.55 * S2, -0.45 * S2
+    a2 = (ox2, oy2 - S2)
+    b2 = (ox2 + S2, oy2 - S2)
+    c2 = (b2[0] + dx2, b2[1] + dy2)
+    d2 = (a2[0] + dx2, a2[1] + dy2)
+    draw_texture_quad(icon, oven_tex["front"].resize((S2, S2), Image.Resampling.NEAREST), a2, b2, (ox2, oy2))
+    draw_texture_quad(icon, oven_tex["top"].resize((S2, S2), Image.Resampling.NEAREST), d2, c2, a2)
+    draw_texture_quad(icon, oven_tex["side"].resize((S2, S2), Image.Resampling.NEAREST), b2, c2, (b2[0], b2[1] + S2), 0.72)
+    icon.alpha_composite(pan_item.resize((56, 56), Image.Resampling.NEAREST), (166, 6))
+    idraw = ImageDraw.Draw(icon)
+    idraw.text((86, 30), "Oven item", font=text_font, fill=c("#FFD66B"))
+    idraw.text((228, 30), "Frying Pan item", font=text_font, fill=c("#FFD66B"))
+    img.alpha_composite(icon, (48, 612))
+
+    # ---- right panel: the 14 oven dishes ----
+    d.rounded_rectangle((458, 92, 966, 676), radius=12, fill=c("#122425"), outline=c("#3C6A62"), width=2)
+    rp = ImageDraw.Draw(img)
+    rp.text((476, 98), "14 NEW OVEN DISHES", font=label_font, fill=c("#FFD66B"))
+    for i, (dish_id, _name, _seconds) in enumerate(COOKED_DISH_LABELS):
+        col = i % 7
+        row = i // 7
+        sprite = dishes[dish_id].resize((58, 58), Image.Resampling.NEAREST)
+        img.alpha_composite(sprite, (472 + col * 70, 134 + row * 68))
+    for i, (_dish_id, name, seconds) in enumerate(COOKED_DISH_LABELS):
+        col = i // 7
+        row = i % 7
+        rp.text((476 + col * 244, 276 + row * 25), f"{name} - {seconds}", font=text_font, fill=c("#EAF4F1"))
+    rp.rounded_rectangle((470, 458, 954, 662), radius=10, fill=c("#172E2E"), outline=c("#3C6A62"), width=2)
+    rp.text((486, 464), "HOW IT WORKS", font=text_font, fill=c("#FFD66B"))
+    info = [
+        "1. Craft the Oven and the Frying Pan (see README recipes).",
+        "2. Place the Oven, then right-click it with the Pan.",
+        "3. Right-click the Oven to open the menu; add up to 4 items.",
+        "4. Press Cook, or click a dish in the Recipe Book to load it",
+        "    (ingredients come from your inventory).",
+        "5. When the timer ends, click the result slot.",
+    ]
+    for i, line in enumerate(info):
+        rp.text((486, 492 + i * 26), line, font=text_font, fill=c("#C9E0DA"))
     return img
 
 
@@ -3931,6 +5101,29 @@ def main() -> None:
     }
     for name, sprite in sprites.items():
         sprite.save(ITEM_DIR / f"{name}.png")
+    dishes = {
+        "fried_egg": make_fried_egg(),
+        "bacon": make_bacon(),
+        "cheesy_omelette": make_cheesy_omelette(),
+        "hash_browns": make_hash_browns(),
+        "pancakes": make_pancakes(),
+        "french_toast": make_french_toast(),
+        "waffles": make_waffles(),
+        "fish_and_chips": make_fish_and_chips(),
+        "seared_salmon": make_seared_salmon(),
+        "roast_chicken": make_roast_chicken(),
+        "beef_stew": make_beef_stew(),
+        "veggie_stir_fry": make_veggie_stir_fry(),
+        "loaded_fries": make_loaded_fries(),
+        "gourmet_meal": make_gourmet_meal(),
+    }
+    for name, sprite in dishes.items():
+        sprite.save(ITEM_DIR / f"{name}.png")
+    pan_item = make_pan_item()
+    pan_item.save(ITEM_DIR / "pan.png")
+    write_food_item_assets()
+    oven_textures, pan_textures = make_cookware_textures()
+    write_cookware_assets(oven_textures, pan_textures)
     humanoid, leggings = make_cheese_worn_textures()
     EQUIP_DIR = PACK / "assets" / "foodpack" / "textures" / "entity" / "equipment"
     (EQUIP_DIR / "humanoid").mkdir(parents=True, exist_ok=True)
@@ -3945,7 +5138,7 @@ def main() -> None:
     icon.save(PACK / "pack.png")
     preview = make_preview(sprites)
     preview.save(DOCS / "preview.png")
-    gui_preview = make_gui_preview(tiles, sprites)
+    gui_preview = make_gui_preview(tiles, sprites, dishes, pan_item, oven_textures)
     gui_preview.save(DOCS / "gui_preview.png")
     logo, divider, icons, sidebar_bg = write_sonion_font_assets()
     hud = make_sonion_hud_textures()
@@ -3955,7 +5148,8 @@ def main() -> None:
     make_sonion_crosshair_preview(hud).save(DOCS / "sonion_crosshair_preview.png")
     make_sonion_tablist_preview(logo, icons).save(DOCS / "sonion_tablist_preview.png")
     make_sonion_inventory_preview(sprites, inv).save(DOCS / "sonion_inventory_preview.png")
-    print("Wrote textures, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, preview and GUI mock-up, Sonion font glyphs, HUD sprites, inventory GUIs and Sonion mock-ups.")
+    make_cooking_preview(dishes, pan_item, oven_textures).save(DOCS / "cooking_preview.png")
+    print("Wrote textures, 14 cooked dish sprites, pan icon, cookware textures and models, food item assets, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, previews, cooking mock-up, Sonion font glyphs, HUD sprites, inventory GUIs and Sonion mock-ups.")
 
 
 if __name__ == "__main__":

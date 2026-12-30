@@ -38,6 +38,104 @@
           "type": "minecraft:model",
           "model": "foodpack:item/block_of_cheese"
         }
+      },
+      {
+        "when": "fried_egg",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/fried_egg"
+        }
+      },
+      {
+        "when": "bacon",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/bacon"
+        }
+      },
+      {
+        "when": "cheesy_omelette",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/cheesy_omelette"
+        }
+      },
+      {
+        "when": "hash_browns",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/hash_browns"
+        }
+      },
+      {
+        "when": "pancakes",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/pancakes"
+        }
+      },
+      {
+        "when": "french_toast",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/french_toast"
+        }
+      },
+      {
+        "when": "waffles",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/waffles"
+        }
+      },
+      {
+        "when": "fish_and_chips",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/fish_and_chips"
+        }
+      },
+      {
+        "when": "seared_salmon",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/seared_salmon"
+        }
+      },
+      {
+        "when": "roast_chicken",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/roast_chicken"
+        }
+      },
+      {
+        "when": "beef_stew",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/beef_stew"
+        }
+      },
+      {
+        "when": "veggie_stir_fry",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/veggie_stir_fry"
+        }
+      },
+      {
+        "when": "loaded_fries",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/loaded_fries"
+        }
+      },
+      {
+        "when": "gourmet_meal",
+        "model": {
+          "type": "minecraft:model",
+          "model": "foodpack:item/gourmet_meal"
+        }
       }
     ],
     "fallback": {

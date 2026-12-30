@@ -45,10 +45,12 @@ public final class CheeseBlockListener implements Listener {
 
     private final FoodService foodService;
     private final CheeseBlockService cheeseBlocks;
+    private final OvenService ovenService;
 
-    public CheeseBlockListener(FoodService foodService, CheeseBlockService cheeseBlocks) {
+    public CheeseBlockListener(FoodService foodService, CheeseBlockService cheeseBlocks, OvenService ovenService) {
         this.foodService = foodService;
         this.cheeseBlocks = cheeseBlocks;
+        this.ovenService = ovenService;
     }
 
     /** Places a cheese block when a player right-clicks the top of a solid block with Block of Cheese in hand. */
@@ -74,6 +76,10 @@ public final class CheeseBlockListener implements Listener {
         }
         Block target = clicked.getRelative(BlockFace.UP);
         if (!cheeseBlocks.canPlaceAt(target)) {
+            return;
+        }
+        // An oven takes its own cell and the cell above it (for the pan); no cheese goes there.
+        if (ovenService.findOvenAt(target).isPresent() || ovenService.findOvenAt(clicked).isPresent()) {
             return;
         }
         event.setCancelled(true);

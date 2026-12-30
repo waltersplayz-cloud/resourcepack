@@ -16,7 +16,7 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * Handles {@code /customfoods} (opens the item menu), {@code /customfoods menu},
- * {@code /customfoods give <player> <food> [amount]},
+ * {@code /customfoods give <player> <food|oven|pan> [amount]},
  * {@code /customfoods armor <player> [piece]}, and {@code list}.
  */
 public final class FoodCommand implements TabExecutor {
@@ -28,11 +28,13 @@ public final class FoodCommand implements TabExecutor {
     private final FoodService foodService;
     private final ArmorService armorService;
     private final RecipeService recipeService;
+    private final CookwareService cookwareService;
 
-    public FoodCommand(FoodService foodService, ArmorService armorService, RecipeService recipeService) {
+    public FoodCommand(FoodService foodService, ArmorService armorService, RecipeService recipeService, CookwareService cookwareService) {
         this.foodService = foodService;
         this.armorService = armorService;
         this.recipeService = recipeService;
+        this.cookwareService = cookwareService;
     }
 
     @Override
@@ -75,8 +77,9 @@ public final class FoodCommand implements TabExecutor {
         }
 
         FoodType type = FoodType.byId(args[2]).orElse(null);
-        if (type == null) {
-            sender.sendMessage(Component.text("Unknown food: " + args[2] + ". Use one of: " + foodIds() + ".", NamedTextColor.RED));
+        CookwareType cookware = type == null ? CookwareType.byId(args[2]).orElse(null) : null;
+        if (type == null && cookware == null) {
+            sender.sendMessage(Component.text("Unknown food: " + args[2] + ". Use one of: " + foodIds() + ", oven, pan.", NamedTextColor.RED));
             return true;
         }
 
@@ -94,10 +97,18 @@ public final class FoodCommand implements TabExecutor {
             }
         }
 
-        give(target, type, amount);
-        sender.sendMessage(Component.text("Gave " + amount + "x " + type.displayName() + " to " + target.getName() + ".", NamedTextColor.GREEN));
+        if (type != null) {
+            give(target, type, amount);
+            sender.sendMessage(Component.text("Gave " + amount + "x " + type.displayName() + " to " + target.getName() + ".", NamedTextColor.GREEN));
+            if (!sender.equals(target)) {
+                target.sendMessage(Component.text("You received " + amount + "x " + type.displayName() + ".", NamedTextColor.GREEN));
+            }
+            return true;
+        }
+        giveCookware(target, cookware, amount);
+        sender.sendMessage(Component.text("Gave " + amount + "x " + cookware.displayName() + " to " + target.getName() + ".", NamedTextColor.GREEN));
         if (!sender.equals(target)) {
-            target.sendMessage(Component.text("You received " + amount + "x " + type.displayName() + ".", NamedTextColor.GREEN));
+            target.sendMessage(Component.text("You received " + amount + "x " + cookware.displayName() + ".", NamedTextColor.GREEN));
         }
         return true;
     }
@@ -110,7 +121,7 @@ public final class FoodCommand implements TabExecutor {
             ));
             return;
         }
-        FoodMenu.open(player, foodService, armorService, recipeService);
+        FoodMenu.open(player, foodService, armorService, recipeService, cookwareService);
     }
 
     private void giveArmor(CommandSender sender, String label, String[] args) {
@@ -175,6 +186,19 @@ public final class FoodCommand implements TabExecutor {
         }
     }
 
+    private void giveCookware(Player target, CookwareType type, int amount) {
+        int remaining = amount;
+        while (remaining > 0) {
+            int stackSize = Math.min(remaining, CookwareService.MAX_STACK_SIZE);
+            ItemStack stack = cookwareService.createItem(type, stackSize);
+            Map<Integer, ItemStack> leftovers = target.getInventory().addItem(stack);
+            for (ItemStack leftover : leftovers.values()) {
+                target.getWorld().dropItemNaturally(target.getLocation(), leftover);
+            }
+            remaining -= stackSize;
+        }
+    }
+
     private void listItems(CommandSender sender, String label) {
         sender.sendMessage(Component.text("Tasty Treats (" + FoodService.formatDuration(FoodService.DURATION_MILLIS) + " effects)", NamedTextColor.GOLD));
         for (FoodType type : FoodType.values()) {
@@ -184,6 +208,9 @@ public final class FoodCommand implements TabExecutor {
                 .append(Component.text(type.summary(), NamedTextColor.GRAY)));
         }
         sender.sendMessage(Component.text("Block of Cheese is placeable: put it on the ground, then right-click it to eat 7 slices like cake.", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Oven cooking (14 dishes, from Fried Egg to Gourmet Meal)", NamedTextColor.GOLD));
+        sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)
+            .append(Component.text("Craft an Oven and a Frying Pan, place the Oven, right-click it with the Pan, then right-click the Oven to open the cooking menu and Recipe Book.", NamedTextColor.GRAY)));
         sender.sendMessage(Component.text("Cheese Armor (wear all 4 pieces for the set bonus)", NamedTextColor.GOLD));
         for (CheeseArmorPiece piece : CheeseArmorPiece.values()) {
             sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY)
@@ -193,7 +220,7 @@ public final class FoodCommand implements TabExecutor {
         }
         sender.sendMessage(Component.text(" Full set bonus: Resistance II, Fire Resistance", NamedTextColor.GRAY));
         sender.sendMessage(Component.text("Every food and armor piece has a crafting recipe. Hover an item in the menu to see it.", NamedTextColor.GRAY));
-        sender.sendMessage(Component.text("Use /" + label + " to open the item menu, /" + label + " give <player> <food> [amount], or /" + label + " armor <player> [piece]", NamedTextColor.GRAY));
+        sender.sendMessage(Component.text("Use /" + label + " to open the item menu, /" + label + " give <player> <food|oven|pan> [amount], or /" + label + " armor <player> [piece]", NamedTextColor.GRAY));
     }
 
     private void sendUsage(CommandSender sender, String label) {
@@ -202,7 +229,7 @@ public final class FoodCommand implements TabExecutor {
             .append(Component.text(" (open the item menu), ", NamedTextColor.GRAY))
             .append(Component.text("/" + label + " list", NamedTextColor.WHITE))
             .append(Component.text(", ", NamedTextColor.GRAY))
-            .append(Component.text("/" + label + " give <player> <food> [amount]", NamedTextColor.WHITE))
+            .append(Component.text("/" + label + " give <player> <food|oven|pan> [amount]", NamedTextColor.WHITE))
             .append(Component.text(", or ", NamedTextColor.GRAY))
             .append(Component.text("/" + label + " armor <player> [helmet|chestplate|leggings|boots]", NamedTextColor.WHITE)));
     }
@@ -259,7 +286,10 @@ public final class FoodCommand implements TabExecutor {
             if (givingArmor) {
                 return filter(List.of("helmet", "chestplate", "leggings", "boots", "set"), prefix);
             }
-            return filter(Arrays.stream(FoodType.values()).map(FoodType::id).toList(), prefix);
+            List<String> items = new ArrayList<>(Arrays.stream(FoodType.values()).map(FoodType::id).toList());
+            items.add(CookwareType.OVEN.id());
+            items.add(CookwareType.PAN.id());
+            return filter(items, prefix);
         }
         if (args.length == 4 && !givingArmor) {
             return filter(List.of("1", "8", "16", "32", "64"), prefix);

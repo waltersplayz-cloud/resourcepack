@@ -16,12 +16,14 @@ import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.plugin.Plugin;
 
 /**
- * Registers a crafting recipe for every custom food and every Cheese Armor piece.
+ * Registers the crafting recipes for the five classic foods, the Cheese Armor
+ * pieces, the Oven and the Frying Pan.
  *
  * <p>The recipes are normal Bukkit recipes, so they appear in the recipe book and
  * produce the exact plugin-built item with its custom data marker. Ingredients
  * that mean a custom item (Block of Cheese) use an exact item choice, so a plain
- * cookie or a different food cannot stand in for it.</p>
+ * cookie or a different food cannot stand in for it. The 14 oven dishes are not
+ * crafting recipes: they are cooked in a placed oven (see {@link OvenRecipe}).</p>
  */
 public final class RecipeService {
 
@@ -32,12 +34,14 @@ public final class RecipeService {
     private final Plugin plugin;
     private final FoodService foodService;
     private final ArmorService armorService;
+    private final CookwareService cookwareService;
     private final Map<String, Recipe> recipes = new LinkedHashMap<>();
 
-    public RecipeService(Plugin plugin, FoodService foodService, ArmorService armorService) {
+    public RecipeService(Plugin plugin, FoodService foodService, ArmorService armorService, CookwareService cookwareService) {
         this.plugin = plugin;
         this.foodService = foodService;
         this.armorService = armorService;
+        this.cookwareService = cookwareService;
     }
 
     /** Short recipe text shown in the menu lore and used by docs and tests, keyed by item id. */
@@ -54,6 +58,7 @@ public final class RecipeService {
         recipes.clear();
         registerFoodRecipes();
         registerArmorRecipes();
+        registerCookwareRecipes();
         for (Map.Entry<String, Recipe> entry : recipes.entrySet()) {
             NamespacedKey key = keyFor(entry.getKey());
             Bukkit.removeRecipe(key);
@@ -144,6 +149,24 @@ public final class RecipeService {
         );
     }
 
+    private void registerCookwareRecipes() {
+        // Oven: iron ingots around a campfire, on a brick base.
+        addShaped(
+            CookwareType.OVEN.id(),
+            cookwareService.createItem(CookwareType.OVEN, 1),
+            new String[] {"III", "ICI", "BBB"},
+            Map.of('I', material(Material.IRON_INGOT), 'C', material(Material.CAMPFIRE), 'B', material(Material.BRICKS))
+        );
+
+        // Frying Pan: a square iron pan with a stick handle.
+        addShaped(
+            CookwareType.PAN.id(),
+            cookwareService.createItem(CookwareType.PAN, 1),
+            new String[] {"  S", "I I", "III"},
+            Map.of('S', material(Material.STICK), 'I', material(Material.IRON_INGOT))
+        );
+    }
+
     private void addShaped(String itemId, ItemStack result, String[] shape, Map<Character, RecipeChoice> ingredients) {
         ShapedRecipe recipe = new ShapedRecipe(keyFor(itemId), result);
         recipe.shape(shape);
@@ -187,6 +210,8 @@ public final class RecipeService {
         hints.put(CheeseArmorPiece.CHESTPLATE.id(), "Diamond Chestplate + 3x Block of Cheese");
         hints.put(CheeseArmorPiece.LEGGINGS.id(), "Diamond Leggings + 3x Block of Cheese");
         hints.put(CheeseArmorPiece.BOOTS.id(), "Diamond Boots + 2x Block of Cheese");
+        hints.put(CookwareType.OVEN.id(), "5x Iron Ingot + Campfire + 3x Bricks");
+        hints.put(CookwareType.PAN.id(), "Stick + 5x Iron Ingot");
         return Collections.unmodifiableMap(hints);
     }
 
