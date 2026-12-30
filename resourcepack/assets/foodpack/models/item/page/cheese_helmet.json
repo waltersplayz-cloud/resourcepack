@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "foodpack:item/menu/page_bg",
+    "layer1": "foodpack:item/cheese_helmet"
+  }
+}

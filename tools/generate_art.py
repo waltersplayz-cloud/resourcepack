@@ -6,6 +6,7 @@ import json
 import math
 import random
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -991,115 +992,256 @@ def write_cheese_equipment_json() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Custom menu tiles (16x16) for the /customfoods chest menu
+# Warm "Oven & Parchment" palette shared by the menu tiles, chest windows and
+# inventory screens (dark chocolate, ember orange, amber and warm cream).
 # ---------------------------------------------------------------------------
-MENU_TILES = [
-    "bg",
-    "border_tl", "border_t", "border_tr", "border_l", "border_r",
-    "border_bl", "border_b", "border_br", "accent", "slot",
-    "flame_0", "flame_1", "flame_2", "flame_3",
-    "arrow_0", "arrow_1", "arrow_2", "arrow_3", "arrow_4",
-]
+WARM_INK = c("#241007")
+WARM_DEEP = c("#32170B")
+WARM_PANEL = c("#3E1D0E")
+WARM_PANEL_LT = c("#4A2412")
+WARM_PANEL_DK = c("#301509")
+WARM_SLOT_TOP = c("#3C1C0E")
+WARM_SLOT_BOT = c("#291208")
+WARM_ORANGE_D = c("#8A3E10")
+WARM_ORANGE = c("#DC7C20")
+WARM_ORANGE_L = c("#F3A13A")
+WARM_ORANGE_HI = c("#FFC15C")
+WARM_GOLD = c("#FFD172")
+WARM_GOLD_D = c("#B35917")
+WARM_AMBER_CELL = c("#C26A20")
+WARM_CREAM = c("#F8DCA8")
+WARM_CREAM_LT = c("#FFE9BE")
+WARM_CREAM_DK = c("#EFCF95")
+WARM_CREAM_SH = c("#D6A468")
+WARM_CREAM_DEEP = c("#B98247")
+
+
+def _oven_panel_pixel(x: int, y: int, w: int = 16, h: int = 16) -> Color:
+    """Dark chocolate panel fill with a faint vertical shade and wood-grain flecks."""
+    t = y / max(1, h - 1)
+    base = ui_mix(WARM_PANEL_LT, WARM_PANEL_DK, t)
+    n = (x * 13 + y * 29 + (x * y) % 7) % 31
+    if n == 0:
+        base = ui_mix(base, WARM_PANEL_LT, 0.32)
+    elif n == 1:
+        base = ui_mix(base, WARM_INK, 0.18)
+    elif n == 2:
+        base = ui_mix(base, WARM_PANEL, 0.40)
+    return base
+
+
+def _oven_slot_pixel(x: int, y: int) -> Color:
+    """16x16 dark slot interior. The same pixels fill generic_54 slot windows and the slot tile."""
+    t = y / 15.0
+    base = ui_mix(WARM_SLOT_TOP, WARM_SLOT_BOT, t)
+    if y == 0:
+        base = ui_mix(base, WARM_INK, 0.24)
+    elif y == 15:
+        base = ui_mix(base, WARM_ORANGE_D, 0.34)
+    if x == 0:
+        base = ui_mix(base, WARM_INK, 0.16)
+    elif x == 15:
+        base = ui_mix(base, WARM_ORANGE_D, 0.20)
+    if 0 < x < 15 and 0 < y < 15:
+        n = (x * 7 + y * 11) % 41
+        if n == 0:
+            base = ui_mix(base, WARM_PANEL_LT, 0.20)
+        elif n == 6:
+            base = ui_mix(base, WARM_INK, 0.14)
+    return base
+
+
+def _page_pixel(x: int, y: int) -> Color:
+    """16x16 warm parchment fill for the Recipe Book and /customfoods pages."""
+    t = y / 15.0
+    base = ui_mix(WARM_CREAM_LT, WARM_CREAM_DK, t * 0.8)
+    if y == 0:
+        base = ui_mix(base, WARM_CREAM_LT, 0.50)
+    elif y == 15:
+        base = ui_mix(base, WARM_CREAM_SH, 0.28)
+    if (x * 5 + y * 3) % 37 == 0:
+        base = ui_mix(base, WARM_CREAM_LT, 0.42)
+    elif (x * 11 + y * 7) % 43 == 0:
+        base = ui_mix(base, WARM_CREAM_SH, 0.20)
+    return base
+
+
+def _cream_panel_pixel(x: int, y: int, w: int = 176, h: int = 96) -> Color:
+    """Light cream inventory fill with a gentle top-to-bottom shade."""
+    t = y / max(1, h - 1)
+    base = ui_mix(WARM_CREAM_LT, WARM_CREAM, 0.35 + 0.55 * t)
+    n = (x * 17 + y * 31 + (x * y) % 13) % 53
+    if n == 0:
+        base = ui_mix(base, WARM_CREAM_LT, 0.34)
+    elif n == 1:
+        base = ui_mix(base, WARM_CREAM_SH, 0.16)
+    return base
+
+
+def _paint_warm_slot_cell(cv: Canvas, x0: int, y0: int) -> None:
+    """18x18 slot cell: burnt-orange bevel rim and a dark chocolate 16x16 item window.
+
+    The 16x16 interior is `_oven_slot_pixel`, the exact same art as the `slot`
+    menu tile, so real items (which replace a tile in the slot) sit on the same
+    background as the surrounding UI. The `bg` tile uses the lighter panel
+    pixels instead.
+    """
+    for ly in range(18):
+        for lx in range(18):
+            if 1 <= lx <= 16 and 1 <= ly <= 16:
+                col = _oven_slot_pixel(lx - 1, ly - 1)
+            elif ly == 0 and lx == 0:
+                col = ui_mix(WARM_INK, WARM_ORANGE_D, 0.35)
+            elif ly == 17 and lx == 17:
+                col = WARM_ORANGE_L
+            elif ly == 0:
+                col = ui_mix(WARM_ORANGE_D, WARM_INK, 0.22) if lx < 17 else WARM_AMBER_CELL
+            elif lx == 0:
+                col = ui_mix(WARM_ORANGE_D, WARM_INK, 0.38) if ly < 17 else WARM_AMBER_CELL
+            elif ly == 17:
+                col = WARM_AMBER_CELL
+            else:  # lx == 17, right edge
+                col = ui_mix(WARM_AMBER_CELL, WARM_ORANGE, 0.35) if ly < 17 else WARM_ORANGE
+            cv.p(x0 + lx, y0 + ly, col)
+
+
+def _warm_border_tile(edges: tuple[str, ...], page: bool = False) -> Image.Image:
+    """16x16 rounded frame tile. `page` draws a parchment page with an amber rim;
+    otherwise a dark chocolate panel with an orange rim."""
+    cv = Canvas(16, 16)
+    edge_set = set(edges)
+
+    def base_px(x: int, y: int) -> Color:
+        return _page_pixel(x, y) if page else _oven_panel_pixel(x, y)
+
+    for y in range(16):
+        for x in range(16):
+            d_top = y if "top" in edge_set else 99
+            d_bottom = 15 - y if "bottom" in edge_set else 99
+            d_left = x if "left" in edge_set else 99
+            d_right = 15 - x if "right" in edge_set else 99
+            d = min(d_top, d_bottom, d_left, d_right)
+            # round the outer corners where two adjacent edges meet
+            if "top" in edge_set and "left" in edge_set and d_top < 5 and d_left < 5:
+                d = (d_top + d_left + 1) // 2
+            elif "top" in edge_set and "right" in edge_set and d_top < 5 and d_right < 5:
+                d = (d_top + d_right + 1) // 2
+            elif "bottom" in edge_set and "left" in edge_set and d_bottom < 5 and d_left < 5:
+                d = (d_bottom + d_left + 1) // 2
+            elif "bottom" in edge_set and "right" in edge_set and d_bottom < 5 and d_right < 5:
+                d = (d_bottom + d_right + 1) // 2
+            if d == 0:
+                col = WARM_INK
+            elif d == 1:
+                col = WARM_ORANGE_L
+            elif d == 2:
+                col = WARM_ORANGE if ("top" in edge_set or "left" in edge_set) else WARM_AMBER_CELL
+            elif d == 3:
+                col = WARM_ORANGE_D if not page else WARM_CREAM_SH
+            elif d == 4 and page:
+                col = ui_mix(base_px(x, y), WARM_CREAM_SH, 0.25)
+            else:
+                col = base_px(x, y)
+            cv.p(x, y, col)
+    return cv.img
 
 
 def make_menu_tiles() -> dict[str, Image.Image]:
-    """Vanilla-gray 16x16 tiles for the furnace-style cooking menu and food menu."""
-    PANEL = c("#C6C6C6")
-    PANEL_L = c("#D9D9D9")
-    PANEL_D = c("#A8A8A8")
-    STONE_A = c("#C2C2C2")
-    STONE_B = c("#CACACA")
-    WHITE = c("#FFFFFF")
-    SHADOW = c("#555555")
-    INK = c("#1E1E1E")
-    SLOT = c("#8B8B8B")
+    """Warm brown/amber/cream 16x16 tiles for the cooking menu, Recipe Book and food menu."""
+    tiles: dict[str, Image.Image] = {}
 
-    def panel() -> Canvas:
-        """Flat vanilla-gray panel with a few subtle stone pixels."""
+    # Dark chocolate panel and slot interiors (same pixels as the generic_54 cell windows).
+    bg = Canvas(16, 16)
+    slot = Canvas(16, 16)
+    for y in range(16):
+        for x in range(16):
+            bg.p(x, y, _oven_panel_pixel(x, y))
+            slot.p(x, y, _oven_slot_pixel(x, y))
+    tiles["bg"] = bg.img
+    tiles["slot"] = slot.img
+
+    # Parchment page background.
+    page_bg = Canvas(16, 16)
+    for y in range(16):
+        for x in range(16):
+            page_bg.p(x, y, _page_pixel(x, y))
+    tiles["page_bg"] = page_bg.img
+
+    # Dark oven panel frame and parchment page frame.
+    edge_map = {
+        "tl": ("top", "left"),
+        "t": ("top",),
+        "tr": ("top", "right"),
+        "l": ("left",),
+        "r": ("right",),
+        "bl": ("bottom", "left"),
+        "b": ("bottom",),
+        "br": ("bottom", "right"),
+    }
+    for key, edges in edge_map.items():
+        tiles[f"border_{key}"] = _warm_border_tile(edges, page=False)
+        tiles[f"page_border_{key}"] = _warm_border_tile(edges, page=True)
+
+    # Sparkle accents: one for the dark panel, one for parchment pages.
+    def sparkle(page: bool) -> Image.Image:
         cv = Canvas(16, 16)
         for y in range(16):
             for x in range(16):
-                n = (x * 5 + y * 11 + (x * y) % 7) % 13
-                color = PANEL
-                if n == 0:
-                    color = STONE_A
-                elif n == 1:
-                    color = STONE_B
-                cv.p(x, y, color)
-        return cv
-
-    def frame(*edges: str) -> Image.Image:
-        """A panel tile with vanilla white/dark bevels on the named outer edges."""
-        cv = panel()
-        if "top" in edges:
-            cv.hline(0, 15, 0, INK)
-            cv.hline(0, 15, 1, WHITE)
-            cv.hline(0, 15, 2, PANEL_L)
-        if "bottom" in edges:
-            cv.hline(0, 15, 15, INK)
-            cv.hline(0, 15, 14, SHADOW)
-            cv.hline(0, 15, 13, PANEL_D)
-        if "left" in edges:
-            cv.vline(0, 0, 15, INK)
-            cv.vline(1, 0, 15, WHITE)
-            cv.vline(2, 0, 15, PANEL_L)
-        if "right" in edges:
-            cv.vline(15, 0, 15, INK)
-            cv.vline(14, 0, 15, SHADOW)
-            cv.vline(13, 0, 15, PANEL_D)
+                cv.p(x, y, _page_pixel(x, y) if page else _oven_panel_pixel(x, y))
+        star = (
+            "...o...",
+            "..oGo..",
+            ".oGhGo.",
+            "oGhhhGo",
+            ".oGhGo.",
+            "..oGo..",
+            "...o...",
+        )
+        pal = {"o": WARM_ORANGE, "G": WARM_GOLD, "h": WARM_CREAM_LT}
+        for ry, row in enumerate(star):
+            for rx, ch in enumerate(row):
+                if ch in pal:
+                    cv.p(4 + rx, 4 + ry, pal[ch])
+        cv.p(4, 4, WARM_ORANGE_L)
+        cv.p(11, 5, WARM_ORANGE_L if page else WARM_GOLD_D)
+        cv.p(5, 11, WARM_ORANGE_L if page else WARM_GOLD_D)
+        cv.p(11, 11, WARM_CREAM if not page else WARM_ORANGE_L)
         return cv.img
 
-    tiles: dict[str, Image.Image] = {}
-    tiles["bg"] = panel().img
-    tiles["border_tl"] = frame("top", "left")
-    tiles["border_t"] = frame("top")
-    tiles["border_tr"] = frame("top", "right")
-    tiles["border_l"] = frame("left")
-    tiles["border_r"] = frame("right")
-    tiles["border_bl"] = frame("bottom", "left")
-    tiles["border_b"] = frame("bottom")
-    tiles["border_br"] = frame("bottom", "right")
+    tiles["accent"] = sparkle(page=False)
+    tiles["page_accent"] = sparkle(page=True)
 
-    # Accent: a small gold sparkle on the vanilla-gray panel.
-    GOLD_D = c("#A56B1C")
-    GOLD = c("#FFD75E")
-    GOLD_HI = c("#FFF7CC")
-    acc = panel()
-    for y in range(4, 7):
-        acc.p(7, y, GOLD)
-        acc.p(8, y, GOLD)
-    for y in range(9, 12):
-        acc.p(7, y, GOLD)
-        acc.p(8, y, GOLD)
-    for x in range(4, 7):
-        acc.p(x, 7, GOLD)
-        acc.p(x, 8, GOLD)
-    for x in range(9, 12):
-        acc.p(x, 7, GOLD)
-        acc.p(x, 8, GOLD)
-    acc.p(7, 3, GOLD_D)
-    acc.p(8, 3, GOLD_D)
-    acc.p(7, 12, GOLD_D)
-    acc.p(8, 12, GOLD_D)
-    acc.p(3, 7, GOLD_D)
-    acc.p(3, 8, GOLD_D)
-    acc.p(12, 7, GOLD_D)
-    acc.p(12, 8, GOLD_D)
-    acc.rect(7, 7, 8, 8, GOLD_HI)
-    tiles["accent"] = acc.img
+    # Empty oven result slot: a glowing golden ring plate with a dark centre.
+    res = Canvas(16, 16)
+    for y in range(16):
+        for x in range(16):
+            cv_col = _oven_panel_pixel(x, y)
+            dx, dy = x - 7.5, y - 7.5
+            d = (dx * dx + dy * dy) ** 0.5
+            if d <= 7.4:
+                if d > 6.7:
+                    cv_col = WARM_INK
+                elif d > 5.8:
+                    cv_col = WARM_GOLD if (y <= 7 or x <= 6) else WARM_ORANGE
+                elif d > 5.1:
+                    cv_col = WARM_CREAM_LT if (y <= 6 and x <= 8) else WARM_ORANGE_L
+                elif d > 4.7:
+                    cv_col = WARM_ORANGE_D
+                else:
+                    cv_col = _oven_slot_pixel(x, y)
+            res.p(x, y, cv_col)
+    # four little sparkles around the ring
+    for sx, sy, col in ((1, 2, WARM_ORANGE_L), (14, 2, WARM_GOLD), (1, 13, WARM_ORANGE), (14, 13, WARM_ORANGE_L)):
+        res.p(sx, sy, col)
+    tiles["result"] = res.img
 
-    # Empty slot: flat vanilla slot gray; the GUI slot behind draws the bevel.
-    slot_cv = Canvas(16, 16)
-    slot_cv.rect(0, 0, 15, 15, SLOT)
-    tiles["slot"] = slot_cv.img
-
-    # Flame: unlit is a plain panel tile; stages 1-3 show a growing furnace flame.
-    FLAME_COLORS = {
-        "a": c("#7A2208"),
-        "b": c("#D84412"),
-        "c": c("#FF9E1F"),
-        "d": c("#FFE45C"),
-        "e": c("#FFF8D8"),
+    # Warm pixel flames: unlit embers and three growing fire stages.
+    FLAME_PALETTE = {
+        "a": c("#6E260B"),
+        "b": c("#B84312"),
+        "c": c("#F07E1E"),
+        "d": c("#FFC23E"),
+        "e": c("#FFF0A8"),
     }
     FLAME_FRAMES = {
         1: [
@@ -1112,62 +1254,77 @@ def make_menu_tiles() -> dict[str, Image.Image]:
             "................",
             "........a.......",
             ".......aba......",
-            "......abcda.....",
+            "......abcba.....",
             "......abcdca....",
             ".....abcddca....",
-            ".....abcddcba...",
-            "......aabbaa....",
-            ".......aaaa.....",
+            ".....abcddca....",
+            "......abbba.....",
+            ".......aaa......",
             "................",
         ],
         2: [
             "................",
             "................",
             "................",
-            "................",
-            "........a.......",
-            ".......aba......",
-            ".......aba......",
-            "......abca......",
-            ".....abcdca.a...",
-            ".....abcdcaba...",
+            ".......a........",
+            "......aba.......",
+            "......aba.......",
+            ".....abca..a....",
+            ".....abcdcaaba..",
+            "....abcddccbca..",
+            "....abcddccbba..",
+            "....abcddccbca..",
+            "...abcddccdcbba.",
+            "...abcddccdcbba.",
             "....abcddccba...",
-            "....abcddcbba...",
-            "....abcddccba...",
-            ".....abcddcba...",
-            "......aabbaa....",
-            ".......aaaa.....",
+            ".....aabbbaa....",
+            "......aaaaa.....",
         ],
         3: [
             "................",
             "................",
             "........a.......",
             ".......aba......",
-            ".......aba......",
-            "......abca..a...",
-            "......abca.aba..",
+            ".......aba...a..",
+            "......abca..aba.",
+            "......abca..aba.",
             ".....abcdcaabca.",
-            ".....abcdcabcba.",
-            "....abcddccbcba.",
-            "....abcddccdcba.",
-            "...abcddcccddcba",
-            "...abcddcccddcba",
-            "....abcdccddcba.",
-            ".....abcdddcba..",
-            "......aabbbaa...",
+            "..a..abcdcabcba.",
+            ".aba.abcddccdcb.",
+            ".abcaabcddccdcb.",
+            "abcddabcddccdcba",
+            "abcddabcddccdcba",
+            "abcdddccddccddcb",
+            "abdddddddddddddb",
+            "aabbbbbbbbbbbbaa",
         ],
     }
-    tiles["flame_0"] = panel().img
+    unlit = Canvas(16, 16)
+    for y in range(16):
+        for x in range(16):
+            col = _oven_panel_pixel(x, y)
+            if y == 13 and x in (4, 5, 8, 9, 11):
+                col = ui_mix(WARM_ORANGE_D, WARM_PANEL_DK, 0.35)
+            elif y == 14 and x in (5, 6, 7, 8, 9, 10):
+                col = ui_mix(WARM_ORANGE_D, WARM_PANEL_DK, 0.50)
+            unlit.p(x, y, col)
+    tiles["flame_0"] = unlit.img
     for stage, rows in FLAME_FRAMES.items():
         assert len(rows) == 16 and all(len(row) == 16 for row in rows), "flame stage " + str(stage)
-        fl = panel()
-        for y, row in enumerate(rows):
-            for x, ch in enumerate(row):
-                if ch in FLAME_COLORS:
-                    fl.p(x, y, FLAME_COLORS[ch])
+        fl = Canvas(16, 16)
+        for y in range(16):
+            for x in range(16):
+                ch = rows[y][x]
+                if ch in FLAME_PALETTE:
+                    col = FLAME_PALETTE[ch]
+                    if ch == "d" and 9 <= y <= 13 and 6 <= x <= 9:
+                        col = FLAME_PALETTE["e"]
+                    fl.p(x, y, col)
+                else:
+                    fl.p(x, y, _oven_panel_pixel(x, y))
         tiles[f"flame_{stage}"] = fl.img
 
-    # Arrow: a furnace progress arrow. Stage 0 is dark, 1-4 fill from left to right.
+    # Warm gold progress arrow. Stage 0 is dim embers; 1-4 fill from left to right.
     arrow_mask: set[tuple[int, int]] = set()
     for x in range(2, 11):
         for y in range(6, 10):
@@ -1181,22 +1338,160 @@ def make_menu_tiles() -> dict[str, Image.Image]:
         (x, y) for x, y in arrow_mask
         if any((x + dx, y + dy) not in arrow_mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
     }
-    ARROW_DARK = c("#3A3A3A")
-    ARROW_EMPTY = c("#7A7A7A")
-    ARROW_FILL = c("#FFFFFF")
-    ARROW_FILL_SH = c("#E0E0E0")
     for stage, threshold in enumerate((0, 4, 7, 10, 14)):
-        ar = panel()
+        ar = Canvas(16, 16)
+        for y in range(16):
+            for x in range(16):
+                ar.p(x, y, _oven_panel_pixel(x, y))
         for x, y in sorted(arrow_mask):
             if (x, y) in arrow_outline:
-                color = ARROW_DARK
+                col = WARM_INK
             elif stage > 0 and x <= threshold:
-                color = ARROW_FILL if y <= 7 else ARROW_FILL_SH
+                if y <= 6:
+                    col = WARM_CREAM_LT
+                elif y <= 8:
+                    col = WARM_GOLD
+                elif y <= 9:
+                    col = WARM_ORANGE_L
+                else:
+                    col = WARM_ORANGE
             else:
-                color = ARROW_EMPTY
-            ar.p(x, y, color)
+                col = ui_mix(WARM_ORANGE_D, WARM_PANEL_DK, 0.35 if y <= 7 else 0.55)
+            ar.p(x, y, col)
+        if stage == 0:
+            for x in range(3, 9):
+                ar.p(x, 7, ui_mix(WARM_ORANGE_D, WARM_ORANGE, 0.30))
         tiles[f"arrow_{stage}"] = ar.img
     return tiles
+
+
+def make_generic_chest_texture() -> Image.Image:
+    """256x256 generic_54.png override for 26.2 chest menus.
+
+    The client blits rows 0..rows*18+16 (dark chocolate top panel + orange-framed
+    slots) and rows 126..221 (warm cream inventory with dark slots, orange rims
+    and a framed hotbar tray) below it. The 'Inventory' label is drawn by the
+    client in dark gray at the top of the cream area.
+    """
+    cv = Canvas(256, 256)
+    w = 176
+
+    # --- top panel: source y 0..124 (cropped by the client at rows*18+17) ---
+    top_h = 125
+    for y in range(top_h):
+        for x in range(w):
+            if x + y < 3 or (w - 1 - x) + y < 3:
+                continue  # rounded top corners
+            d_top = y
+            d_left = x
+            d_right = w - 1 - x
+            if x < 5 and y < 5:
+                d = (d_top + d_left + 1) // 2
+            elif d_right < 5 and y < 5:
+                d = (d_top + d_right + 1) // 2
+            else:
+                d = min(d_top, d_left, d_right)
+            if d == 0:
+                col = WARM_INK
+            elif d == 1:
+                col = WARM_ORANGE_HI if d_top <= 1 else WARM_ORANGE_L
+            elif d == 2:
+                col = WARM_ORANGE_L if d_top <= 2 else WARM_ORANGE
+            elif d == 3:
+                col = WARM_ORANGE if d_top <= 3 else WARM_ORANGE_D
+            elif d == 4:
+                col = WARM_ORANGE_D
+            else:
+                col = _oven_panel_pixel(x, y, w, top_h)
+                if y > 4:
+                    col = ui_mix(col, WARM_PANEL_LT, 0.12)
+            cv.p(x, y, col)
+
+    # six chest rows of orange-framed dark cells (rows 0..5, cell origin 7, 17+18r)
+    for r in range(6):
+        for c in range(9):
+            _paint_warm_slot_cell(cv, 7 + 18 * c, 17 + 18 * r)
+
+    # --- bottom inventory slice: source y 126..221 (96 px) ---
+    by0, by1 = 126, 221
+    for y in range(by0, by1 + 1):
+        for x in range(w):
+            dx_bl = x
+            dy_bl = by1 - y
+            dx_br = w - 1 - x
+            if dx_bl + dy_bl < 3 or dx_br + dy_bl < 3:
+                continue  # rounded bottom corners
+            d_left = x
+            d_right = w - 1 - x
+            d_bottom = by1 - y
+            d_top = y - by0
+            if d_left < 5 and dy_bl < 5:
+                d = (d_left + dy_bl + 1) // 2
+            elif d_right < 5 and dy_bl < 5:
+                d = (d_right + dy_bl + 1) // 2
+            else:
+                d = min(d_left, d_right, d_bottom)
+            if d_top == 0:
+                col = WARM_INK
+            elif d_top == 1:
+                col = WARM_ORANGE_HI
+            elif d_top == 2:
+                col = WARM_ORANGE
+            elif d == 0:
+                col = WARM_INK
+            elif d == 1:
+                col = WARM_ORANGE_L if d_top > 3 else WARM_ORANGE
+            elif d == 2:
+                col = WARM_ORANGE
+            elif d == 3:
+                col = WARM_ORANGE_D if d_top > 3 else WARM_CREAM_SH
+            elif d == 4:
+                col = WARM_CREAM_SH
+            else:
+                col = _cream_panel_pixel(x, y, w, 96)
+                if d_top == 3:
+                    col = ui_mix(col, WARM_ORANGE, 0.28)
+                elif d_bottom == 2:
+                    col = ui_mix(col, WARM_CREAM_SH, 0.35)
+            cv.p(x, y, col)
+
+    # hotbar tray around the 9 hotbar cells (cells x 7..168, y 197..214)
+    tx0, ty0, tx1, ty1 = 4, 194, 171, 217
+    for y in range(ty0, ty1 + 1):
+        for x in range(tx0, tx1 + 1):
+            if not _corner_in(x, y, tx0, ty0, tx1, ty1, 2):
+                continue
+            dl, dr, dt, db = x - tx0, tx1 - x, y - ty0, ty1 - y
+            if dl < 4 and dt < 4:
+                d = (dl + dt + 1) // 2
+            elif dr < 4 and dt < 4:
+                d = (dr + dt + 1) // 2
+            elif dl < 4 and db < 4:
+                d = (dl + db + 1) // 2
+            elif dr < 4 and db < 4:
+                d = (dr + db + 1) // 2
+            else:
+                d = min(dl, dr, dt, db)
+            if d == 0:
+                col = WARM_INK
+            elif d == 1:
+                col = WARM_ORANGE_L if (dt <= 1 or dl <= 1) else WARM_ORANGE
+            elif d == 2:
+                col = WARM_ORANGE if dt <= 2 else WARM_ORANGE_D
+            else:
+                col = _oven_panel_pixel(x, y, tx1 - tx0 + 1, ty1 - ty0 + 1)
+            cv.p(x, y, col)
+    # gold studs on the tray corners
+    for sx, sy, col in ((6, 196, WARM_CREAM_LT), (169, 196, WARM_GOLD), (6, 215, WARM_GOLD), (169, 215, WARM_ORANGE_L)):
+        cv.p(sx, sy, col)
+
+    # main inventory slots (3 rows) and the hotbar row
+    for r in range(3):
+        for c in range(9):
+            _paint_warm_slot_cell(cv, 7 + 18 * c, 139 + 18 * r)
+    for c in range(9):
+        _paint_warm_slot_cell(cv, 7 + 18 * c, 197)
+    return cv.img
 
 
 def write_menu_tiles(tiles: dict[str, Image.Image]) -> None:
@@ -1220,278 +1515,378 @@ def write_menu_tiles(tiles: dict[str, Image.Image]) -> None:
         )
 
 
-def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Image], dishes: dict[str, Image.Image], pan_item: Image.Image, oven_tex: dict[str, Image.Image]) -> Image.Image:
-    """Renders mock-ups of the two /customfoods chest menu pages (Main and Cooked Dishes) for the README."""
-    scale = 4
-    slot = 16 * scale
-    cell = 18 * scale
-    cols, rows = 9, 6
-    header = 70
-    grid_w = cols * cell
-    win_w = grid_w + 80
-    caption_h = 44
-    total_w = win_w * 2 + 20
-    total_h = 14 + header + rows * cell + 16 + 14 + caption_h
+def _result_ring_overlay(tile: Image.Image) -> Image.Image:
+    """Ring-only overlay of the result tile: transparent centre, corners and outline."""
+    overlay = Image.new("RGBA", tile.size, (0, 0, 0, 0))
+    src = tile.load()
+    dst = overlay.load()
+    for y in range(tile.height):
+        for x in range(tile.width):
+            r, g, b, a = src[x, y]
+            if a > 0 and r >= 100:
+                dst[x, y] = (r, g, b, 255)
+    return overlay
 
+
+def write_layered_ui_assets(tiles: dict[str, Image.Image], oven_tex: dict[str, Image.Image], pan_item: Image.Image) -> None:
+    """Saves the ring overlay, flat cookware page icons and the layered item
+    models that keep item backgrounds matched to the UI.
+
+    The parchment-page buttons use `minecraft:item/generated` with two texture
+    layers: layer0 is the `page_bg` tile and layer1 is the icon. The oven result
+    uses layer0 of the dish texture and layer1 of the ring-only overlay (the
+    generated item model builder offsets each layer by 0.1, so the ring draws
+    over the dish)."""
+    root = PACK / "assets" / "foodpack"
+    tex_ui = ITEM_DIR / "ui"
+    tex_ui.mkdir(parents=True, exist_ok=True)
+    _result_ring_overlay(tiles["result"]).save(tex_ui / "result_ring.png")
+    oven_item_icon(oven_tex, 32).resize((16, 16), Image.Resampling.NEAREST).save(tex_ui / "oven.png")
+    pan_item.resize((16, 16), Image.Resampling.NEAREST).save(tex_ui / "pan.png")
+
+    def write_generated_model(path: Path, layers: list[str]) -> None:
+        textures = {f"layer{i}": layer for i, layer in enumerate(layers)}
+        path.write_text(
+            json.dumps({"parent": "minecraft:item/generated", "textures": textures}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def write_item_definition(path: Path, model: str) -> None:
+        path.write_text(
+            json.dumps({"model": {"type": "minecraft:model", "model": model}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    page_models_dir = root / "models" / "item" / "page"
+    page_items_dir = root / "items" / "page"
+    result_models_dir = root / "models" / "item" / "result"
+    result_items_dir = root / "items" / "result"
+    for directory in (page_models_dir, page_items_dir, result_models_dir, result_items_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    page_layers: dict[str, str] = {food_id: f"foodpack:item/{food_id}" for food_id in FOOD_IDS}
+    for piece in ("cheese_helmet", "cheese_chestplate", "cheese_leggings", "cheese_boots"):
+        page_layers[piece] = f"foodpack:item/{piece}"
+    page_layers["oven"] = "foodpack:item/ui/oven"
+    page_layers["pan"] = "foodpack:item/ui/pan"
+    page_layers["nav_arrow"] = "minecraft:item/arrow"
+    for name, icon_layer in page_layers.items():
+        model = f"foodpack:item/page/{name}"
+        write_generated_model(page_models_dir / f"{name}.json", ["foodpack:item/menu/page_bg", icon_layer])
+        write_item_definition(page_items_dir / f"{name}.json", model)
+
+    for dish_id in SONION_DISH_TEXTURES:
+        model = f"foodpack:item/result/{dish_id}"
+        write_generated_model(result_models_dir / f"{dish_id}.json", [f"foodpack:item/{dish_id}", "foodpack:item/ui/result_ring"])
+        write_item_definition(result_items_dir / f"{dish_id}.json", model)
+
+
+def _preview_fonts():
     font_dir = Path(__file__).resolve().parent / "fonts"
     try:
-        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 15)
-        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 28)
+        title = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 20)
+        label = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 34)
+        caption = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 26)
     except OSError:
-        title_font = small_font = ImageFont.load_default()
+        title = label = caption = ImageFont.load_default()
+    return title, label, caption
 
-    gold_stops = [(0.0, (255, 230, 109)), (0.5, (255, 181, 46)), (1.0, (255, 138, 31))]
 
-    def grad_color(frac: float) -> Color:
-        for (a, ca), (b, cb) in zip(gold_stops, gold_stops[1:]):
-            if frac <= b:
-                k = (frac - a) / (b - a)
-                return (int(ca[0] + (cb[0] - ca[0]) * k), int(ca[1] + (cb[1] - ca[1]) * k), int(ca[2] + (cb[2] - ca[2]) * k), 255)
-        last = gold_stops[-1][1]
-        return (last[0], last[1], last[2], 255)
+def _preview_arrow_icon(back: bool = False) -> Image.Image:
+    """16x16 warm arrow button for the menu pages (mock item, like the vanilla arrow button)."""
+    cv = Canvas(16, 16)
+    OUT = WARM_INK
+    WOOD = c("#D99A52")
+    WOOD_L = c("#FFE0A8")
+    FEATHER = c("#FFF4DC")
+    FEATHER_D = c("#C9A16A")
+    # shaft from lower-left to upper-right
+    for k in range(9):
+        x, y = 3 + k, 11 - k
+        cv.p(x, y, OUT)
+        cv.p(x, y - 1, OUT)
+        cv.p(x + 1, y, OUT)
+        cv.p(x, y - 2, OUT)
+        cv.p(x + 1, y - 1, WOOD)
+        cv.p(x + 2, y, WOOD)
+        cv.p(x, y - 1, WOOD)
+        cv.p(x + 1, y - 2, WOOD_L)
+    # arrow head
+    for x, y, col in (
+        (11, 2, OUT), (12, 2, OUT), (13, 2, OUT), (14, 2, OUT),
+        (11, 3, OUT), (12, 3, FEATHER), (13, 3, FEATHER), (14, 3, OUT),
+        (10, 4, OUT), (11, 4, FEATHER), (12, 4, FEATHER), (13, 4, FEATHER), (14, 4, OUT),
+        (10, 5, OUT), (11, 5, FEATHER), (12, 5, FEATHER_D), (13, 5, OUT),
+        (9, 6, OUT), (10, 6, FEATHER_D), (11, 6, OUT),
+        (2, 12, OUT), (3, 12, OUT), (1, 13, OUT), (2, 13, FEATHER_D), (0, 14, OUT),
+    ):
+        cv.p(x, y, col)
+    if back:
+        cv = cv.img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    else:
+        cv = cv.img
+    return cv
 
-    def draw_star(draw: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: Color) -> None:
-        draw.polygon([(cx, cy - r), (cx + r // 4, cy - r // 4), (cx + r, cy), (cx + r // 4, cy + r // 4),
-                      (cx, cy + r), (cx - r // 4, cy + r // 4), (cx - r, cy), (cx - r // 4, cy - r // 4)], fill=color)
 
-    def tile_for(row: int, col: int) -> str:
-        if row == 0 and col == 0:
-            return "border_tl"
-        if row == 0 and col == 8:
-            return "border_tr"
-        if row == 5 and col == 0:
-            return "border_bl"
-        if row == 5 and col == 8:
-            return "border_br"
-        if row == 0:
-            return "border_t"
-        if row == 5:
-            return "border_b"
-        if col == 0:
-            return "border_l"
-        if col == 8:
-            return "border_r"
-        return "bg"
+def _preview_cook_icon() -> Image.Image:
+    """16x16 furnace-style Cook button icon for the menu mock-ups."""
+    cv = Canvas(16, 16)
+    OUT = WARM_INK
+    STONE = c("#6E6259")
+    STONE_L = c("#9A8C80")
+    STONE_D = c("#4C423B")
+    FIRE = c("#FFB02E")
+    FIRE_L = c("#FFF0A8")
+    cv.rect(2, 2, 13, 14, OUT)
+    cv.rect(3, 3, 12, 13, STONE)
+    cv.hline(4, 11, 4, STONE_L)
+    cv.vline(3, 4, 13, STONE_L)
+    cv.hline(4, 11, 12, STONE_D)
+    cv.rect(4, 8, 11, 12, OUT)
+    cv.rect(5, 9, 10, 11, FIRE)
+    cv.rect(6, 9, 8, 11, FIRE_L)
+    cv.hline(5, 10, 11, c("#E06A1F"))
+    cv.p(7, 1, STONE_L)
+    cv.p(8, 1, STONE_L)
+    return cv.img
 
-    def arrow_icon(back: bool) -> Image.Image:
-        cv = Canvas()
-        OUT = c("#2A1A0A")
-        WOOD = c("#C99660")
-        WOOD_L = c("#E8BE8A")
-        FEATHER = c("#E8E8E8")
-        FEATHER_D = c("#A8A8A8")
-        thick_line(cv, 7, 25, 23, 9, 5, OUT)
-        thick_line(cv, 7, 25, 23, 9, 3, WOOD)
-        thick_line(cv, 8, 24, 22, 10, 1, WOOD_L)
-        cv.poly([(24, 8), (30, 2), (27, 13), (19, 5)], OUT)
-        cv.poly([(24, 9), (28, 5), (26, 11), (21, 6)], FEATHER)
-        cv.p(23, 8, FEATHER_D)
-        cv.poly([(4, 22), (8, 28), (2, 30), (0, 26)], FEATHER_D)
-        if back:
-            return cv.img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        return cv.img
 
-    oven_icon = oven_item_icon(oven_tex, 32)
+def _preview_book_icon() -> Image.Image:
+    cv = Canvas(16, 16)
+    OUT, COVER, COVER_L, PAGES, PAGES_D, RIBBON = WARM_INK, c("#9A4A1A"), c("#D07A2C"), c("#FFF1D2"), c("#D8B888"), c("#C83A32")
+    cv.rect(2, 1, 12, 14, OUT)
+    cv.rect(3, 2, 11, 13, COVER)
+    cv.rect(3, 2, 5, 13, COVER_L)
+    cv.rect(6, 3, 11, 12, PAGES)
+    cv.hline(7, 10, 5, PAGES_D)
+    cv.hline(7, 10, 8, PAGES_D)
+    cv.hline(7, 10, 11, PAGES_D)
+    cv.rect(12, 1, 13, 13, OUT)
+    cv.rect(12, 2, 12, 12, COVER)
+    cv.rect(12, 3, 13, 8, RIBBON)
+    return cv.img
 
-    def render_page(page_title: str, icons: dict[int, Image.Image], tile_overrides: dict[int, str], caption: str) -> Image.Image:
-        page = Image.new("RGBA", (win_w, total_h), c("#101F21"))
-        d = ImageDraw.Draw(page)
-        for y in range(total_h):
-            tt = y / total_h
-            d.line((0, y, win_w, y), fill=(int(13 + 10 * tt), int(26 + 18 * tt), int(28 + 16 * tt), 255))
-        overlay = Image.new("RGBA", (win_w, total_h), (0, 0, 0, 0))
-        od = ImageDraw.Draw(overlay)
-        for y in range(0, total_h, 30):
-            for x in range(0, win_w, 30):
-                if (x // 30 + y // 30) % 2 == 0:
-                    od.rectangle((x, y, x + 29, y + 29), fill=(255, 255, 255, 7))
-        page = Image.alpha_composite(page, overlay)
-        d = ImageDraw.Draw(page)
-        wx0, wy0 = 8, 14
-        wx1, wy1 = win_w - 9, 14 + header + rows * cell + 16
-        d.rounded_rectangle((wx0, wy0 + 5, wx1, wy1 + 5), radius=12, fill=(3, 10, 11, 120))
-        d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=12, fill=c("#C6C6C6"), outline=c("#0E0E0E"), width=4)
-        d.line((wx0 + 6, wy0 + 5, wx1 - 6, wy0 + 5), fill=c("#FFFFFF"), width=3)
-        d.line((wx0 + 5, wy0 + 6, wx0 + 5, wy1 - 6), fill=c("#FFFFFF"), width=3)
-        d.line((wx0 + 6, wy1 - 5, wx1 - 6, wy1 - 5), fill=c("#5A5A5A"), width=3)
-        d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
-        tb = d.textbbox((0, 0), page_title, font=title_font)
-        tw = tb[2] - tb[0]
-        ty = wy0 + 27
-        d.text(((win_w - tw) // 2, ty), page_title, font=title_font, fill=c("#404040"))
-        x0 = (win_w - cols * cell) // 2
-        y0 = wy0 + header - 4
-        for row in range(rows):
-            for col in range(cols):
-                sx = x0 + col * cell
-                sy = y0 + row * cell
-                d.rectangle((sx, sy, sx + cell - 1, sy + cell - 1), fill=c("#8B8B8B"))
-                d.line((sx, sy, sx + cell - 1, sy), fill=c("#373737"), width=scale // 2)
-                d.line((sx, sy, sx, sy + cell - 1), fill=c("#373737"), width=scale // 2)
-                d.line((sx, sy + cell - 2, sx + cell - 1, sy + cell - 2), fill=c("#FFFFFF"), width=scale // 2)
-                d.line((sx + cell - 2, sy, sx + cell - 2, sy + cell - 1), fill=c("#FFFFFF"), width=scale // 2)
-                slot_index = row * 9 + col
-                tile_img = tiles[tile_overrides.get(slot_index, tile_for(row, col))].resize((slot, slot), Image.Resampling.NEAREST)
-                page.alpha_composite(tile_img, (sx + scale, sy + scale))
-                icon = icons.get(slot_index)
-                if icon is not None:
-                    page.alpha_composite(icon.resize((slot, slot), Image.Resampling.NEAREST), (sx + scale, sy + scale))
-        d = ImageDraw.Draw(page)
-        caption_font = small_font
-        vt323 = font_dir / "VT323-Regular.ttf"
-        if vt323.exists():
-            for size in (28, 25, 22, 20, 18):
-                candidate = ImageFont.truetype(str(vt323), size)
-                cb = d.textbbox((0, 0), caption, font=candidate)
-                if cb[2] - cb[0] <= win_w - 28:
-                    caption_font = candidate
-                    break
-        cb = d.textbbox((0, 0), caption, font=caption_font)
-        d.text(((win_w - (cb[2] - cb[0])) // 2, wy1 + 14), caption, font=caption_font, fill=c("#8FB3AD"))
-        return page
+
+def _preview_border_tile(tiles: dict[str, Image.Image], row: int, col: int, rows: int, prefix: str) -> str:
+    if row == 0 and col == 0:
+        key = "tl"
+    elif row == 0 and col == 8:
+        key = "tr"
+    elif row == rows - 1 and col == 0:
+        key = "bl"
+    elif row == rows - 1 and col == 8:
+        key = "br"
+    elif row == 0:
+        key = "t"
+    elif row == rows - 1:
+        key = "b"
+    elif col == 0:
+        key = "l"
+    elif col == 8:
+        key = "r"
+    else:
+        return ""
+    return f"{prefix}_{key}" if key else ""
+
+
+def _render_chest_window(generic: Image.Image, tiles: dict[str, Image.Image], rows: int, title: str,
+                         slot_art: dict[int, str | Image.Image | list[str | Image.Image]], scale: int = 4) -> Image.Image:
+    """Renders a chest screen with the real generic_54 background, tile items and item sprites at 4x.
+    A slot value may be one layer or a list of layers drawn in order (two-layer item models)."""
+    w = 176
+    top_h = rows * 18 + 17
+    h = top_h + 96
+    win = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    win.alpha_composite(generic.crop((0, 0, w, top_h)), (0, 0))
+    win.alpha_composite(generic.crop((0, 126, w, 222)), (0, top_h))
+    for slot, art in slot_art.items():
+        r, c = divmod(slot, 9)
+        if r >= rows:
+            continue
+        x = 7 + 18 * c + 1
+        y = 17 + 18 * r + 1
+        layers = art if isinstance(art, (list, tuple)) else (art,)
+        for layer in layers:
+            if isinstance(layer, str):
+                win.alpha_composite(tiles[layer], (x, y))
+            else:
+                icon = layer.resize((16, 16), Image.Resampling.NEAREST)
+                win.alpha_composite(icon, (x, y))
+    scaled = win.resize((w * scale, h * scale), Image.Resampling.NEAREST)
+
+    d = ImageDraw.Draw(scaled)
+    title_font, label_font, _caption_font = _preview_fonts()
+    # Vanilla chest title at (8, 6), drawn with a drop shadow
+    d.text((8 * scale + 3, 6 * scale + 3), title, font=title_font, fill=(20, 8, 3, 255))
+    d.text((8 * scale, 6 * scale), title, font=title_font, fill=WARM_CREAM_LT)
+    # Client-drawn "Inventory" label at (8, imageHeight - 94), dark gray on the cream area
+    label_y = (rows * 18 + 20) * scale
+    d.text((8 * scale + 2, label_y + 2), "Inventory", font=label_font, fill=(255, 233, 190, 150))
+    d.text((8 * scale, label_y), "Inventory", font=label_font, fill=(64, 40, 24, 255))
+    return scaled
+
+
+@lru_cache(maxsize=None)
+def _caption_font_for(caption: str, max_width: int):
+    """Cached caption font: largest VT323 size (26..18) that fits the card width."""
+    fallback = _preview_fonts()[2]
+    font_dir = Path(__file__).resolve().parent / "fonts"
+    for size in (26, 24, 22, 20, 18):
+        try:
+            candidate = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), size)
+        except OSError:
+            return fallback
+        if candidate.getlength(caption) <= max_width:
+            return candidate
+    return fallback
+
+
+def _compose_menu_preview(cards: list[tuple[Image.Image, str]]) -> Image.Image:
+    """Places rendered 4x chest windows on a dark warm backdrop with captions."""
+    pad = 18
+    top = 14
+    caption_h = 48
+    win_h = max(img.height for img, _ in cards)
+    total_w = sum(img.width for img, _ in cards) + pad * (len(cards) + 1)
+    total_h = top + win_h + 12 + caption_h
+    page = Image.new("RGBA", (total_w, total_h), c("#17110D"))
+    d = ImageDraw.Draw(page)
+    for y in range(total_h):
+        t = y / max(1, total_h - 1)
+        d.line((0, y, total_w, y), fill=ui_mix(c("#17110D"), c("#2D1E14"), t))
+    checker = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(checker)
+    for y in range(0, total_h, 30):
+        for x in range(0, total_w, 30):
+            if (x // 30 + y // 30) % 2 == 0:
+                cd.rectangle((x, y, x + 29, y + 29), fill=(255, 205, 130, 7))
+    page = Image.alpha_composite(page, checker)
+    d = ImageDraw.Draw(page)
+    _, _, caption_font = _preview_fonts()
+    x = pad
+    for img, caption in cards:
+        # soft opaque shadow around the window mock-up
+        d.rounded_rectangle((x - 5, top - 5 + 6, x + img.width + 4, top + img.height + 4 + 6), radius=10, fill=(8, 5, 3, 255))
+        page.alpha_composite(img, (x, top))
+        cap_font = _caption_font_for(caption, img.width - 16)
+        bb = d.textbbox((0, 0), caption, font=cap_font)
+        cw = bb[2] - bb[0]
+        d.text((x + (img.width - cw) // 2, top + win_h + 14), caption, font=cap_font, fill=WARM_CREAM_SH)
+        x += img.width + pad
+    return page
+
+
+def _page_slot_art(tiles: dict[str, Image.Image], rows: int, icons: dict[int, Image.Image],
+                   accents: set[int]) -> dict[int, str | Image.Image | list[str | Image.Image]]:
+    """Slot art for a parchment page. Icon buttons draw the page_bg tile behind the
+    icon, matching the plugin's two-layer page items."""
+    art: dict[int, str | Image.Image | list[str | Image.Image]] = {}
+    for slot in range(rows * 9):
+        r, c = divmod(slot, 9)
+        border = _preview_border_tile(tiles, r, c, rows, "page_border")
+        if border:
+            art[slot] = border
+        elif slot in accents:
+            art[slot] = "page_accent"
+        elif slot in icons:
+            art[slot] = ["page_bg", icons[slot]]
+        else:
+            art[slot] = "page_bg"
+    return art
+
+
+def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Image], dishes: dict[str, Image.Image],
+                     pan_item: Image.Image, oven_tex: dict[str, Image.Image], generic: Image.Image) -> Image.Image:
+    """Renders mock-ups of the two /customfoods menu pages (Main and Cooked Dishes) for the README."""
+    rows = 6
+    title = "Tasty Treats"
 
     main_icons: dict[int, Image.Image] = {}
     for slot_index, name in {11: "burger", 12: "orange_juice", 13: "grilled_cheese", 14: "mozzarella_sticks", 15: "block_of_cheese"}.items():
         main_icons[slot_index] = sprites[name]
     for slot_index, name in {28: "cheese_helmet", 30: "cheese_chestplate", 32: "cheese_leggings", 34: "cheese_boots"}.items():
         main_icons[slot_index] = sprites[name]
-    main_icons[40] = arrow_icon(False)
-    main_page = render_page("Tasty Treats", main_icons, {22: "accent"}, "Main page: click a food for 16, shift-click for 1; arrow = Cooked Dishes")
+    main_icons[40] = _preview_arrow_icon(False)
+    main_page = _render_chest_window(generic, tiles, rows, title, _page_slot_art(tiles, rows, main_icons, {22}))
 
     cooked_positions = [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
     cooked_ids = [dish_id for dish_id, _name, _seconds in COOKED_DISH_LABELS]
     cooked_icons: dict[int, Image.Image] = {}
     for slot_index, dish_id in zip(cooked_positions, cooked_ids):
         cooked_icons[slot_index] = dishes[dish_id]
-    cooked_icons[30] = oven_icon
+    cooked_icons[30] = oven_item_icon(oven_tex, 32)
     cooked_icons[32] = pan_item
-    cooked_icons[40] = arrow_icon(True)
-    cooked_page = render_page("Tasty Treats", cooked_icons, {28: "accent", 34: "accent"}, "Cooked Dishes page: 14 oven dishes, Oven and Frying Pan; arrow = back")
+    cooked_icons[40] = _preview_arrow_icon(True)
+    cooked_page = _render_chest_window(generic, tiles, rows, title, _page_slot_art(tiles, rows, cooked_icons, {28, 34}))
 
-    img = Image.new("RGBA", (total_w, total_h), c("#101F21"))
-    img.alpha_composite(main_page, (0, 0))
-    img.alpha_composite(cooked_page, (win_w + 20, 0))
-    return img
+    return _compose_menu_preview([
+        (main_page, "Main page: foods on a parchment page, item cells match the page, arrow = Cooked Dishes"),
+        (cooked_page, "Cooked Dishes: 14 dishes, the Oven and Frying Pan; arrow = back"),
+    ])
 
 
-def make_cook_menu_preview(tiles: dict[str, Image.Image], dishes: dict[str, Image.Image], oven_tex: dict[str, Image.Image], pan_item: Image.Image) -> Image.Image:
-    """Mock-up of the 27-slot, furnace-style Oven menu in its cooking and ready states."""
-    scale = 4
-    slot = 16 * scale
-    cell = 18 * scale
-    cols = 9
-    header = 66
-    title_gap = 12
-    inv_gap = 18
-    grid_h = 3 * cell
-    inv_h = 4 * cell + inv_gap
-    win_w = cols * cell + 52
-    win_h = header + grid_h + title_gap + inv_h + 18
-    caption_h = 42
-    total_w = win_w * 2 + 20
-    total_h = win_h + caption_h + 12
+def make_cook_menu_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Image], dishes: dict[str, Image.Image],
+                           oven_tex: dict[str, Image.Image], pan_item: Image.Image, generic: Image.Image) -> Image.Image:
+    """Mock-up of the 27-slot furnace-shaped Oven menu in its cooking and ready states."""
+    rows = 3
+    title = "Oven"
+    pan_icon = pan_item.resize((16, 16), Image.Resampling.NEAREST)
+    cook_icon = _preview_cook_icon()
+    book_icon = _preview_book_icon()
+    ring_overlay = _result_ring_overlay(tiles["result"])
 
-    font_dir = Path(__file__).resolve().parent / "fonts"
-    try:
-        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 15)
-        caption_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 26)
-    except OSError:
-        title_font = caption_font = ImageFont.load_default()
+    def state_art(flame: str, arrow: str, result_icon: Image.Image | None,
+                  ingredients: dict[int, Image.Image]) -> dict[int, str | Image.Image | list[str | Image.Image]]:
+        art: dict[int, str | Image.Image | list[str | Image.Image]] = {}
+        for slot in range(27):
+            r, c = divmod(slot, 9)
+            if r == 0:
+                border = _preview_border_tile(tiles, r, c, rows, "border")
+                art[slot] = border
+            elif c == 0:
+                art[slot] = "border_bl" if r == rows - 1 else "border_l"
+            elif c == 8:
+                art[slot] = "border_br" if r == rows - 1 else "border_r"
+            else:
+                art[slot] = "bg"
+        art[11] = ingredients.get(11, "slot")
+        art[12] = ingredients.get(12, "slot")
+        art[20] = ingredients.get(20, "slot")
+        art[21] = ingredients.get(21, "slot")
+        art[13] = flame
+        art[14] = arrow
+        art[15] = [result_icon, ring_overlay] if result_icon is not None else "result"
+        art[22] = pan_icon
+        art[23] = cook_icon
+        art[24] = "bg"
+        art[25] = book_icon
+        return art
 
-    def oven_icon(size: int = 32) -> Image.Image:
-        return oven_item_icon(oven_tex, size)
+    cooking_page = _render_chest_window(generic, tiles, rows, title, state_art(
+        "flame_2", "arrow_2", None, {11: dishes["fried_egg"], 12: sprites["block_of_cheese"]}))
+    ready_page = _render_chest_window(generic, tiles, rows, title, state_art(
+        "flame_3", "arrow_4", dishes["breakfast_plate"], {}))
+    return _compose_menu_preview([
+        (cooking_page, "Cooking: the flame and arrow fill while the dish cooks"),
+        (ready_page, "Ready: click the result slot to take the finished dish"),
+    ])
 
-    def book_icon() -> Image.Image:
-        cv = Canvas(16, 16)
-        OUT, COVER, COVER_L, PAGES, PAGES_D, RIBBON = c("#2A160A"), c("#8A4A1C"), c("#C47A32"), c("#F6EEDC"), c("#C8BCA0"), c("#C83A32")
-        cv.rect(2, 1, 12, 14, OUT)
-        cv.rect(3, 2, 11, 13, COVER)
-        cv.rect(3, 2, 5, 13, COVER_L)
-        cv.rect(6, 3, 11, 12, PAGES)
-        cv.hline(7, 10, 5, PAGES_D)
-        cv.hline(7, 10, 8, PAGES_D)
-        cv.hline(7, 10, 11, PAGES_D)
-        cv.rect(12, 1, 13, 13, OUT)
-        cv.rect(12, 2, 12, 12, COVER)
-        cv.rect(12, 3, 13, 8, RIBBON)
-        return cv.img
 
-    cook_icon = oven_icon(32)
-    book = book_icon()
+def make_recipe_book_preview(tiles: dict[str, Image.Image], dishes: dict[str, Image.Image], generic: Image.Image) -> Image.Image:
+    """Mock-up of the Recipe Book page: 14 oven recipes on a framed parchment page."""
+    rows = 6
+    title = "Recipe Book"
+    recipe_slots = [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
+    cooked_ids = [dish_id for dish_id, _name, _seconds in COOKED_DISH_LABELS]
+    icons = {slot: dishes[dish_id] for slot, dish_id in zip(recipe_slots, cooked_ids)}
+    icons[40] = _preview_arrow_icon(True)
+    accents = {28, 34}
+    art = _page_slot_art(tiles, rows, icons, accents)
+    page = _render_chest_window(generic, tiles, rows, title, art)
+    return _compose_menu_preview([
+        (page, "Recipe Book: 14 dishes on a framed parchment page; click one to load it"),
+    ])
 
-    def draw_window(flame_tile: str, arrow_tile: str, result_icon: Image.Image | None, caption: str) -> Image.Image:
-        page = Image.new("RGBA", (total_w, total_h), c("#101F21"))
-        d = ImageDraw.Draw(page)
-        for y in range(total_h):
-            tt = y / total_h
-            d.line((0, y, total_w, y), fill=(int(13 + 10 * tt), int(26 + 18 * tt), int(28 + 16 * tt), 255))
-        wx0, wy0 = 8, 8
-        wx1, wy1 = win_w - 9, win_h - 2
-        d.rounded_rectangle((wx0, wy0 + 5, wx1, wy1 + 5), radius=12, fill=(3, 10, 11, 120))
-        d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=12, fill=c("#C6C6C6"), outline=c("#0E0E0E"), width=4)
-        d.line((wx0 + 6, wy0 + 5, wx1 - 6, wy0 + 5), fill=c("#FFFFFF"), width=3)
-        d.line((wx0 + 5, wy0 + 6, wx0 + 5, wy1 - 6), fill=c("#FFFFFF"), width=3)
-        d.line((wx0 + 6, wy1 - 5, wx1 - 6, wy1 - 5), fill=c("#5A5A5A"), width=3)
-        d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
-        d.text((wx0 + 26, wy0 + 24), "Oven", font=title_font, fill=c("#404040"))
-
-        x0 = (win_w - cols * cell) // 2
-        y0 = header - 4
-
-        def backdrop(sx: int, sy: int) -> None:
-            d.rectangle((sx, sy, sx + cell - 1, sy + cell - 1), fill=c("#8B8B8B"))
-            d.line((sx, sy, sx + cell - 1, sy), fill=c("#373737"), width=scale // 2)
-            d.line((sx, sy, sx, sy + cell - 1), fill=c("#373737"), width=scale // 2)
-            d.line((sx, sy + cell - 2, sx + cell - 1, sy + cell - 2), fill=c("#FFFFFF"), width=scale // 2)
-            d.line((sx + cell - 2, sy, sx + cell - 2, sy + cell - 1), fill=c("#FFFFFF"), width=scale // 2)
-
-        def put(slot_index: int, tile_id: str | None = None, icon: Image.Image | None = None) -> None:
-            sx = x0 + (slot_index % cols) * cell
-            sy = y0 + (slot_index // cols) * cell
-            backdrop(sx, sy)
-            if tile_id is not None:
-                tile_img = tiles[tile_id].resize((slot, slot), Image.Resampling.NEAREST)
-                page.alpha_composite(tile_img, (sx + scale, sy + scale))
-            if icon is not None:
-                icon_img = icon.resize((slot, slot), Image.Resampling.NEAREST)
-                page.alpha_composite(icon_img, (sx + scale, sy + scale))
-
-        for col in range(cols):
-            tile_id = "border_tl" if col == 0 else "border_tr" if col == 8 else "border_t"
-            put(col, tile_id)
-        row1 = {9: "border_l", 10: "bg", 11: "slot", 12: "slot", 13: flame_tile, 14: arrow_tile, 15: "slot", 16: "bg", 17: "border_r"}
-        for index, tile_id in row1.items():
-            put(index, tile_id, result_icon if index == 15 and result_icon is not None else None)
-        row2_tiles = {18: "border_l", 19: "bg", 20: "slot", 21: "slot", 22: None, 23: None, 24: "bg", 25: None, 26: "border_r"}
-        for index, tile_id in row2_tiles.items():
-            icon = None
-            if index == 22:
-                icon = pan_item
-            elif index == 23:
-                icon = cook_icon
-            elif index == 25:
-                icon = book
-            put(index, tile_id, icon)
-
-        # Mock player inventory below the 3-row station, like a vanilla chest screen.
-        d = ImageDraw.Draw(page)
-        iy0 = y0 + grid_h + title_gap
-        for row in range(4):
-            sy = iy0 + row * cell + (inv_gap if row == 3 else 0)
-            for col in range(cols):
-                sx = x0 + col * cell
-                backdrop(sx, sy)
-
-        cb = d.textbbox((0, 0), caption, font=caption_font)
-        d.text(((win_w - (cb[2] - cb[0])) // 2, win_h + 6), caption, font=caption_font, fill=c("#8FB3AD"))
-        return page
-
-    cooking_page = draw_window("flame_2", "arrow_2", None, "Cooking: the flame and arrow tiles fill while the dish cooks")
-    ready_page = draw_window("flame_3", "arrow_4", dishes["breakfast_plate"], "Ready: click the result slot to take the finished dish")
-    img = Image.new("RGBA", (total_w, total_h), c("#101F21"))
-    img.alpha_composite(cooking_page, (0, 0))
-    img.alpha_composite(ready_page, (win_w + 20, 0))
-    return img
 
 
 # ---------------------------------------------------------------------------
@@ -4015,24 +4410,18 @@ def make_sonion_hud_textures() -> dict[str, Image.Image]:
 
 
 # ---------------------------------------------------------------------------
-# Sonion MC inventory GUIs: survival inventory + creative inventory (26.2)
+# Warm inventory GUIs: survival inventory + creative inventory (26.2)
 # ---------------------------------------------------------------------------
 GUI_CONTAINER_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "container"
 GUI_CREATIVE_DIR = GUI_CONTAINER_DIR / "creative_inventory"
 GUI_CREATIVE_SPRITE_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "sprites" / "container" / "creative_inventory"
 GUI_SLOT_SPRITE_DIR = PACK / "assets" / "minecraft" / "textures" / "gui" / "sprites" / "container" / "slot"
 
-# Light lavender panel: the client draws container titles and "Crafting" in dark
-# gray (#404040, no shadow), so the panel behind that text must stay light.
-INV_FILL = c("#E9DCFF")
-INV_SLOT_TOP = ui_rgba("2B1A52")
-INV_SLOT_BOT = ui_rgba("130A28")
+# Light cream panel: the client draws container titles and "Crafting" in dark
+# gray (#404040, no shadow), so the panel behind that text stays light cream.
+INV_FILL = c("#FCE4B8")
+INV_FILL_DK = c("#F5D49C")
 INV_FRAME_SIDES = (("top", 0, -1), ("bottom", 0, 1), ("left", -1, 0), ("right", 1, 0))
-
-
-def _inv_hue(gx: float, width: int) -> Color:
-    """Panel-wide purple -> pink hue, the same ramp as the hotbar HUD bar."""
-    return ui_mix(UI_PURPLE, UI_PINK, max(0.0, min(1.0, gx / (width - 1))))
 
 
 def _inv_panel_mask(x: int, y: int, w: int, h: int) -> bool:
@@ -4075,188 +4464,172 @@ def _ring_layers(inside: set[tuple[int, int]], count: int):
     return layers, sides
 
 
+def _inv_fill_pixel(x: int, y: int, w: int, h: int) -> Color:
+    t = y / max(1, h - 1)
+    base = ui_mix(INV_FILL, INV_FILL_DK, 0.15 + 0.55 * t)
+    n = (x * 17 + y * 31 + (x * y) % 13) % 61
+    if n == 0:
+        base = ui_mix(base, WARM_CREAM_LT, 0.42)
+    elif n == 1:
+        base = ui_mix(base, WARM_CREAM_SH, 0.14)
+    return base
+
+
 def _paint_inv_panel(cv: Canvas, w: int, h: int) -> None:
-    """Rounded panel: 1 px ink outline, 2 px beveled purple->pink gradient frame, light fill."""
+    """Rounded warm cream panel: deep-brown outline, 2 px orange bevel frame, cream fill."""
     inside = {(x, y) for y in range(h) for x in range(w) if _inv_panel_mask(x, y, w, h)}
     layers, sides = _ring_layers(inside, 3)
     for y in range(h):
         for x in range(w):
             if (x, y) not in inside:
                 continue
-            hue = _inv_hue(x, w)
             layer = layers.get((x, y))
             if layer is None:
-                col = INV_FILL
+                col = _inv_fill_pixel(x, y, w, h)
                 if layers.get((x, y - 1)) == 3:
-                    col = ui_mix(INV_FILL, UI_PURPLE, 0.14)
+                    col = ui_mix(col, WARM_CREAM_SH, 0.30)
                 elif layers.get((x - 1, y)) == 3:
-                    col = ui_mix(INV_FILL, UI_PURPLE, 0.07)
+                    col = ui_mix(col, WARM_CREAM_SH, 0.18)
                 elif layers.get((x, y + 1)) == 3:
-                    col = ui_mix(INV_FILL, UI_WHITE, 0.75)
+                    col = ui_mix(col, WARM_CREAM_LT, 0.55)
                 elif layers.get((x + 1, y)) == 3:
-                    col = ui_mix(INV_FILL, UI_WHITE, 0.45)
+                    col = ui_mix(col, WARM_CREAM_LT, 0.35)
             elif layer == 1:
-                col = UI_INK
+                col = WARM_INK
             else:
                 s = sides[(x, y)]
                 if layer == 2:
                     if "top" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.55)
+                        col = WARM_ORANGE_L
                     elif "left" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.38)
+                        col = ui_mix(WARM_ORANGE_L, WARM_ORANGE, 0.35)
                     elif "right" in s:
-                        col = ui_mix(hue, UI_INK, 0.30)
+                        col = WARM_ORANGE
                     else:
-                        col = ui_mix(hue, UI_INK, 0.38)
+                        col = WARM_AMBER_CELL
                 else:
                     if "top" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.20)
+                        col = WARM_ORANGE
                     elif "left" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.10)
+                        col = WARM_ORANGE
                     elif "right" in s:
-                        col = ui_mix(hue, UI_INK, 0.20)
+                        col = WARM_ORANGE_D
                     else:
-                        col = ui_mix(hue, UI_INK, 0.24)
+                        col = WARM_ORANGE_D
             cv.p(x, y, col)
 
 
-def _paint_slot_cell(cv: Canvas, x0: int, y0: int, hue_at, top, bottom, light) -> None:
-    """18x18 slot in the hotbar cell style: a hue rim from hue_at(gx) and an opaque dark vertical
-    gradient interior (16x16 item window at x0+1..x0+16, y0+1..y0+16). `light` is the rim and top
-    highlight color for the slot palette."""
-    for ly in range(18):
-        for lx in range(18):
-            gx, gy = x0 + lx, y0 + ly
-            hue = hue_at(gx)
-            if 1 <= lx <= 16 and 1 <= ly <= 16:
-                if (lx, ly) in ((1, 1), (16, 1), (1, 16), (16, 16)):
-                    col = ui_mix(hue, UI_INK, 0.35 if ly == 1 else 0.55)
-                else:
-                    t = (ly - 1) / 15.0
-                    base = ui_mix(top, bottom, t)
-                    if ly == 1:
-                        base = ui_mix(base, light, 0.14)
-                    elif ly == 16:
-                        base = ui_mix(base, UI_INK, 0.30)
-                    elif lx == 1 and ly < 9:
-                        base = ui_mix(base, light, 0.06)
-                    elif lx == 16:
-                        base = ui_mix(base, UI_INK, 0.12)
-                    col = ui_alpha(base, 255)
-                cv.p(gx, gy, col)
-                continue
-            if ly == 0 and lx in (0, 17):
-                col = ui_mix(hue, UI_INK, 0.35)
-            elif ly == 17 and lx in (0, 17):
-                col = ui_mix(hue, UI_INK, 0.55)
-            elif ly == 0:
-                col = ui_mix(hue, UI_WHITE, 0.53)
-            elif ly == 17:
-                col = ui_mix(hue, UI_INK, 0.55)
-            elif lx == 0:
-                col = ui_mix(hue, UI_WHITE, 0.34 if ly < 9 else 0.13)
-            else:  # lx == 17
-                col = ui_mix(hue, UI_INK, 0.50)
-            cv.p(gx, gy, col)
-
-
 def _paint_inv_slot(cv: Canvas, x0: int, y0: int, w: int) -> None:
-    """Standard inventory slot in the hotbar cell palette."""
-    _paint_slot_cell(cv, x0, y0, lambda gx: _inv_hue(gx, w), INV_SLOT_TOP, INV_SLOT_BOT, UI_WHITE)
+    """Standard inventory slot: dark chocolate 16x16 window with an orange bevel rim."""
+    _paint_warm_slot_cell(cv, x0, y0)
 
 
 def _paint_hotbar_tray(cv: Canvas, x0: int, y0: int, w: int) -> None:
-    """22 px hotbar bar (ink outline + hue rim + gold corner studs) around a 9-slot row at (x0, y0)."""
-    tx0, ty0, tw, th = x0 - 2, y0 - 2, 9 * 18 + 4, 22
-    inside = {(x, y) for y in range(th) for x in range(tw) if _corner_in(x, y, 0, 0, tw - 1, th - 1, 2)}
-    layers, sides = _ring_layers(inside, 2)
+    """24 px rounded dark tray (ink outline + orange rim + gold studs) around a 9-slot row."""
+    tx0, ty0 = x0 - 3, y0 - 3
+    tw, th = 9 * 18 + 6, 24
+    inside = {(x, y) for y in range(th) for x in range(tw) if _corner_in(x, y, 0, 0, tw - 1, th - 1, 3)}
+    layers, sides = _ring_layers(inside, 3)
     for (lx, ly), layer in layers.items():
         gx, gy = tx0 + lx, ty0 + ly
-        hue = _inv_hue(gx, w)
         if layer == 1:
-            col = UI_INK
-        else:
+            col = WARM_INK
+        elif layer == 2:
             s = sides[(lx, ly)]
             if "top" in s:
-                col = ui_mix(hue, UI_WHITE, 0.52)
+                col = WARM_ORANGE_L
             elif "left" in s:
-                col = ui_mix(hue, UI_WHITE, 0.34)
+                col = WARM_ORANGE
             elif "right" in s:
-                col = ui_mix(hue, UI_INK, 0.48)
+                col = WARM_ORANGE
             else:
-                col = ui_mix(hue, UI_INK, 0.55)
+                col = WARM_ORANGE_D
+        else:
+            s = sides[(lx, ly)]
+            if "bottom" in s or "right" in s:
+                col = WARM_ORANGE_D
+            else:
+                col = ui_mix(WARM_PANEL_DK, WARM_PANEL, 0.35)
         cv.p(gx, gy, col)
-    # gold corner studs on the rim, like the hotbar bar ends
+    # fill the tray interior (not covered by _ring_layers) with dark panel
+    for ly in range(th):
+        for lx in range(tw):
+            if (lx, ly) not in layers and _corner_in(lx, ly, 0, 0, tw - 1, th - 1, 3):
+                cv.p(tx0 + lx, ty0 + ly, _oven_panel_pixel(lx, ly, tw, th))
+    # gold corner studs on the rim
     for lx, ly, col in (
-        (2, 1, ui_mix(UI_GOLD, UI_WHITE, 0.55)),
-        (tw - 3, 1, UI_GOLD),
-        (2, th - 2, UI_GOLD),
-        (tw - 3, th - 2, UI_GOLD_D),
+        (3, 2, WARM_CREAM_LT),
+        (tw - 4, 2, WARM_GOLD),
+        (3, th - 3, WARM_AMBER_CELL),
+        (tw - 4, th - 3, WARM_ORANGE_L),
     ):
         cv.p(tx0 + lx, ty0 + ly, col)
 
 
 def _paint_divider(cv: Canvas, x0: int, x1: int, y: int, w: int) -> None:
-    """2 px gradient line with a small gold jewel at the centre."""
+    """2 px warm amber line with a small gold jewel at the centre."""
     for x in range(x0, x1 + 1):
-        hue = _inv_hue(x, w)
-        cv.p(x, y, ui_mix(hue, UI_WHITE, 0.35))
-        cv.p(x, y + 1, ui_mix(hue, UI_INK, 0.08))
+        t = (x - x0) / max(1, x1 - x0)
+        fade = min(1.0, (x - x0) / 8.0, (x1 - x) / 8.0)
+        col = ui_mix(WARM_ORANGE, WARM_CREAM_SH, 0.35 + 0.25 * (1 - abs(t - 0.5) * 2))
+        cv.p(x, y, ui_mix(_inv_fill_pixel(x, y, w, w), col, 0.75 * fade))
+        cv.p(x, y + 1, ui_mix(_inv_fill_pixel(x, y + 1, w, w), WARM_ORANGE_D, 0.55 * fade))
     cx = (x0 + x1) // 2
     for dx, dy, col in (
-        (-2, 1, UI_GOLD_D), (-1, 1, UI_GOLD), (0, 1, UI_WHITE), (1, 1, UI_WHITE), (2, 1, UI_GOLD), (3, 1, UI_GOLD_D),
-        (-1, 0, ui_mix(UI_GOLD, UI_WHITE, 0.55)), (0, 0, UI_WHITE), (1, 0, ui_mix(UI_GOLD, UI_WHITE, 0.60)), (2, 0, UI_GOLD),
+        (-3, 1, WARM_INK), (-2, 1, WARM_ORANGE), (-1, 1, WARM_ORANGE_L), (0, 1, WARM_CREAM_LT),
+        (1, 1, WARM_CREAM_LT), (2, 1, WARM_ORANGE_L), (3, 1, WARM_ORANGE), (4, 1, WARM_INK),
+        (-2, 0, WARM_ORANGE), (-1, 0, WARM_GOLD), (0, 0, WARM_CREAM_LT), (1, 0, WARM_CREAM_LT),
+        (2, 0, WARM_GOLD), (3, 0, WARM_ORANGE),
+        (-1, -1, WARM_CREAM_SH), (0, -1, WARM_GOLD), (1, -1, WARM_ORANGE_L), (2, -1, WARM_CREAM_SH),
     ):
         cv.p(cx + dx, y + dy, col)
 
 
 def _paint_framed_window(cv: Canvas, x0: int, y0: int, x1: int, y1: int, w: int, highlight: bool) -> None:
-    """Dark framed window (player preview or sunken field). `highlight` = raised frame,
-    otherwise sunken (dark top/left rim, lit bottom/right rim)."""
+    """Dark chocolate framed window (player preview, search field or scrollbar track)."""
     inside = {(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if _corner_in(x, y, x0, y0, x1, y1, 1)}
     layers, sides = _ring_layers(inside, 2)
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
             if (x, y) not in inside:
                 continue
-            hue = _inv_hue(x, w)
             layer = layers.get((x, y))
             if layer == 1:
-                col = UI_INK
+                col = WARM_INK
             elif layer == 2:
                 s = sides[(x, y)]
                 if highlight:
                     if "top" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.50)
+                        col = WARM_ORANGE_L
                     elif "left" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.34)
+                        col = WARM_ORANGE
                     elif "right" in s:
-                        col = ui_mix(hue, UI_INK, 0.34)
+                        col = WARM_ORANGE_D
                     else:
-                        col = ui_mix(hue, UI_INK, 0.45)
+                        col = WARM_ORANGE_D
                 else:
-                    if "bottom" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.30)
-                    elif "right" in s:
-                        col = ui_mix(hue, UI_WHITE, 0.18)
-                    elif "top" in s:
-                        col = ui_mix(hue, UI_INK, 0.50)
+                    if "top" in s or "left" in s:
+                        col = WARM_ORANGE_D
                     else:
-                        col = ui_mix(hue, UI_INK, 0.35)
+                        col = WARM_ORANGE
             else:
-                t = (y - y0) / (y1 - y0)
-                col = ui_mix(ui_rgba("1B0E34"), ui_rgba("281748"), t)
+                t = (y - y0) / max(1, y1 - y0)
+                col = ui_mix(ui_rgba("3C1B0D"), ui_rgba("241007"), t)
                 if highlight:
-                    col = ui_mix(ui_rgba("241442"), ui_rgba("0F0820"), t)
                     cx = (x0 + x1) / 2.0
                     half = max(1.0, (x1 - x0) / 2.0)
-                    d = abs(x - cx) / half + t * 1.3
+                    d = abs(x - cx) / half + t * 1.15
                     if d < 1.0:
-                        col = ui_mix(col, UI_PURPLE, 0.22 * (1.0 - d))
+                        col = ui_mix(col, WARM_ORANGE_D, 0.24 * (1.0 - d))
                     if layers.get((x, y - 1)) == 2:
-                        col = ui_mix(col, UI_INK, 0.45)
+                        col = ui_mix(col, WARM_INK, 0.40)
                     elif layers.get((x, y + 1)) == 2:
-                        col = ui_mix(col, UI_PURPLE, 0.10)
+                        col = ui_mix(col, WARM_ORANGE_D, 0.16)
+                else:
+                    if layers.get((x, y - 1)) == 2:
+                        col = ui_mix(col, WARM_INK, 0.45)
+                    elif layers.get((x, y + 1)) == 2:
+                        col = ui_mix(col, WARM_ORANGE_D, 0.18)
             cv.p(x, y, col)
 
 
@@ -4271,36 +4644,61 @@ def _paint_crafting_arrow(cv: Canvas, x0: int, y0: int) -> None:
         for lx in range(16):
             if in_arrow(lx, ly):
                 if lx <= 9:
-                    hue = ui_mix(UI_PURPLE, UI_PINK, (lx - 1) / 8.0)
+                    t = (lx - 1) / 8.0
                     if ly == 5:
-                        col = ui_mix(hue, UI_WHITE, 0.45)
+                        col = WARM_CREAM_LT
                     elif ly == 7:
-                        col = ui_mix(hue, UI_INK, 0.25)
+                        col = WARM_ORANGE_D
+                    elif ly == 6:
+                        col = ui_mix(WARM_GOLD, WARM_ORANGE_L, t)
                     else:
-                        col = hue
+                        col = WARM_ORANGE
                 else:
-                    t = (ly - 1) / 10.0
-                    col = ui_mix(ui_mix(UI_GOLD, UI_WHITE, 0.55), UI_GOLD_D, t)
-                    if ly == lx - 8:
-                        col = ui_mix(UI_GOLD, UI_WHITE, 0.72)
+                    if ly <= 4:
+                        col = WARM_CREAM_LT
+                    elif ly <= 7:
+                        col = WARM_GOLD
+                    else:
+                        col = WARM_ORANGE
                 cv.p(x0 + lx, y0 + ly, col)
             elif any(in_arrow(lx + dx, ly + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                cv.p(x0 + lx, y0 + ly, UI_INK)
+                cv.p(x0 + lx, y0 + ly, WARM_INK)
 
 
 def _paint_destroy_slot(cv: Canvas, x0: int, y0: int) -> None:
-    """18x18 destroy-item slot (creative hotbar tab) in rose, with a bright X (vanilla 26.2 footprint)."""
-    _paint_slot_cell(cv, x0, y0, lambda gx: c("#FF4D7E"), ui_rgba("4A1230"), ui_rgba("260A1C"), c("#FF8AAE"))
+    """18x18 destroy-item slot (creative hotbar tab) in warm red-orange with a bright cream X."""
+    for ly in range(18):
+        for lx in range(18):
+            if 1 <= lx <= 16 and 1 <= ly <= 16:
+                t = (ly - 1) / 15.0
+                col = ui_mix(ui_rgba("4E1B10"), ui_rgba("2B0D07"), t)
+                if ly == 1:
+                    col = ui_mix(col, WARM_INK, 0.25)
+                elif ly == 16:
+                    col = ui_mix(col, WARM_ORANGE_D, 0.30)
+            elif ly == 0 and lx == 0:
+                col = ui_mix(WARM_INK, WARM_ORANGE_D, 0.28)
+            elif ly == 17 and lx == 17:
+                col = WARM_CREAM_LT
+            elif ly == 0:
+                col = WARM_ORANGE_D if lx < 17 else WARM_ORANGE_L
+            elif lx == 0:
+                col = WARM_ORANGE_D if ly < 17 else WARM_ORANGE
+            elif ly == 17:
+                col = WARM_ORANGE
+            else:
+                col = WARM_ORANGE_L
+            cv.p(x0 + lx, y0 + ly, col)
     for k in range(11):
         for px_, py_ in ((3 + k, 3 + k), (4 + k, 3 + k), (14 - k, 3 + k), (13 - k, 3 + k)):
             if not (3 <= px_ <= 14 and 3 <= py_ <= 13):
                 continue
             if py_ <= 5:
-                col = c("#FFB1C9")
+                col = WARM_CREAM_LT
             elif py_ >= 12:
-                col = c("#C22A5E")
+                col = WARM_ORANGE
             else:
-                col = c("#FF4D7E")
+                col = WARM_GOLD
             cv.p(x0 + px_, y0 + py_, col)
 
 
@@ -4350,7 +4748,7 @@ def make_inventory_background() -> Image.Image:
 
 
 def _make_creative_base(slots: list[tuple[int, int]], preview: tuple[int, int, int, int] | None = None, scroll_track: bool = True) -> Canvas:
-    """Creative background (195x136 region on a 256x256 sheet): panel, optional scrollbar track,
+    """Creative background (195x136 region on a 256x256 sheet): cream panel, optional scrollbar track,
     optional framed preview window, divider, hotbar tray and the given slot cells."""
     w, h = 195, 136
     cv = Canvas(256, 256)  # the client blits the 195x136 region from a 256x256 sheet
@@ -4436,7 +4834,6 @@ def _tab_shape(side: str, selected: bool, idx: int) -> list[list[str]]:
                 row(y, 1, 2, "W")
                 row(y, 3, 22, ".")
                 row(y, 23, 24, "-")
-            # rows 29..31 are drawn over the panel's top frame
             row(29, 0, 2, "W")
             row(29, 3, 22, ".")
             g[29][25] = "W"
@@ -4491,7 +4888,8 @@ def _tab_shape(side: str, selected: bool, idx: int) -> list[list[str]]:
             g[30][2] = "#"
             row(30, 3, 23, "-")
             g[30][24] = "#"
-            row(31, 3, 23, "#")
+            g[31][3] = g[31][23] = "#"
+            row(31, 4, 22, "#")
             if idx == 1:
                 for y in (0, 1, 2):
                     g[y][0] = "#"
@@ -4509,40 +4907,40 @@ def _tab_shape(side: str, selected: bool, idx: int) -> list[list[str]]:
 def _tab_pixel_color(role: str, side: str, selected: bool, idx: int, lx: int, y: int, panel_w: int) -> Color | None:
     if role == " ":
         return None
-    tab_x = 27 * (idx - 1) if side == "top" else panel_w - 27 * (8 - idx) + 1
-    hue = _inv_hue(tab_x + lx, panel_w)
     if role == "#":
-        return UI_INK
+        return WARM_INK
     if selected:
         if role == ".":
             return INV_FILL
         # gold crest on the outer edge: top rows 1-2 for top tabs, bottom rows 29-30 for bottom tabs
         if side == "top" and y in (1, 2) and role == "W":
-            return ui_mix(UI_GOLD, UI_WHITE, 0.55) if y == 1 else UI_GOLD
+            return WARM_CREAM_LT if y == 1 else WARM_GOLD
         if side == "bottom" and y in (29, 30) and role == "-":
-            return UI_GOLD if y == 29 else ui_mix(UI_GOLD, UI_INK, 0.30)
+            return WARM_ORANGE_L if y == 29 else WARM_ORANGE_D
         if role == "W":
             if side == "top" and y in (29, 30):
-                return ui_mix(hue, UI_WHITE, 0.55 if y == 29 else 0.20)
+                return WARM_ORANGE_L if y == 29 else WARM_ORANGE
             if side == "bottom" and y in (0, 1, 2):
-                return ui_mix(hue, UI_WHITE, 0.55 if y == 0 else (0.38 if y == 1 else 0.22))
+                return WARM_CREAM_LT if y == 0 else (WARM_ORANGE_L if y == 1 else WARM_ORANGE)
             if lx == 1:
-                return ui_mix(hue, UI_WHITE, 0.50)
+                return WARM_ORANGE_L
             if lx == 2:
-                return ui_mix(hue, UI_WHITE, 0.24)
-            return ui_mix(hue, UI_WHITE, 0.15)
-        return ui_mix(hue, UI_INK, 0.32 if (side == "bottom" and y in (1, 2)) else 0.34)
-    # unselected tab: dark purple body, gradient rim
+                return WARM_ORANGE
+            return WARM_AMBER_CELL
+        return WARM_ORANGE_D if (side == "bottom" and y in (1, 2)) else WARM_ORANGE_D
+    # unselected tab: dark chocolate body with an orange rim and warm highlight
     if role == "o":
-        base = ui_mix(ui_rgba("3E2676"), ui_rgba("1E0F40"), y / 31.0)
-        return ui_mix(base, hue, 0.16)
+        base = ui_mix(ui_rgba("4A2412"), ui_rgba("2B1208"), y / 31.0)
+        if (lx + y) % 17 == 0:
+            base = ui_mix(base, WARM_PANEL_LT, 0.35)
+        return base
     if role == "W":
         if lx <= 3:
-            return ui_mix(hue, UI_WHITE, 0.44 if lx <= 2 else 0.30)
-        return ui_mix(hue, UI_WHITE, 0.50)
+            return WARM_ORANGE_L if lx <= 2 else WARM_AMBER_CELL
+        return WARM_ORANGE
     if role == "-":
-        return ui_mix(hue, UI_INK, 0.36)
-    return ui_mix(hue, UI_INK, 0.25)
+        return WARM_ORANGE_D
+    return WARM_ORANGE_D
 
 
 def make_creative_tab_sprite(side: str, selected: bool, idx: int, panel_w: int = 195) -> Image.Image:
@@ -4557,10 +4955,10 @@ def make_creative_tab_sprite(side: str, selected: bool, idx: int, panel_w: int =
 
 
 def make_creative_scroller(disabled: bool = False) -> Image.Image:
-    """12x15 scrollbar grip in the hotbar style (same size as the vanilla sprite)."""
+    """12x15 scrollbar grip in the warm orange/chocolate style (same size as the vanilla sprite)."""
     w, h = 12, 15
     cv = Canvas(w, h)
-    ink = ui_mix(UI_INK, c("#2A2440"), 0.45) if disabled else UI_INK
+    ink = ui_mix(WARM_INK, c("#4A3226"), 0.45) if disabled else WARM_INK
     for y in range(h):
         for x in range(w):
             if not _corner_in(x, y, 0, 0, w - 1, h - 1, 1):
@@ -4568,34 +4966,33 @@ def make_creative_scroller(disabled: bool = False) -> Image.Image:
             layer = min(x, y, w - 1 - x, h - 1 - y)
             corner_cut = (x, y) in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2))
             t = (y - 2) / (h - 5)
-            hue = ui_mix(UI_PURPLE, UI_PINK, y / (h - 1))
             if layer == 0 or corner_cut:
                 col = ink
             elif layer == 1:
                 if disabled:
-                    col = ui_mix(ui_rgba("4A4466"), ui_rgba("322C4C"), y / (h - 1))
+                    col = ui_mix(ui_rgba("7A5A44"), ui_rgba("563D2E"), y / (h - 1))
                 elif y <= 2:
-                    col = ui_mix(hue, UI_WHITE, 0.50)
+                    col = WARM_ORANGE_L
                 elif y >= h - 3:
-                    col = ui_mix(hue, UI_INK, 0.40)
+                    col = WARM_ORANGE_D
                 elif x == 1:
-                    col = ui_mix(hue, UI_WHITE, 0.28)
+                    col = WARM_ORANGE
                 else:
-                    col = ui_mix(hue, UI_INK, 0.30)
+                    col = WARM_ORANGE_D
             elif disabled:
-                col = ui_mix(ui_rgba("3C3656"), ui_rgba("28223F"), t)
+                col = ui_mix(ui_rgba("604838"), ui_rgba("423024"), t)
             else:
-                col = ui_mix(ui_rgba("43297F"), ui_rgba("241347"), t)
+                col = ui_mix(ui_rgba("5E2C14"), ui_rgba("35180B"), t)
             cv.p(x, y, col)
     if disabled:
         for gx in range(4, 8):
-            cv.p(gx, 7, ui_mix(c("#6A6288"), c("#4A4466"), (gx - 4) / 3.0))
+            cv.p(gx, 7, ui_mix(c("#8F7058"), c("#6B5140"), (gx - 4) / 3.0))
     else:
         for gy in (4, 7, 10):
             for gx in range(3, 9):
-                col = ui_mix(UI_PURPLE, UI_PINK, (gx - 3) / 5.0)
+                col = ui_mix(WARM_ORANGE, WARM_CREAM_LT, (gx - 3) / 5.0)
                 if gy == 4:
-                    col = ui_mix(col, UI_WHITE, 0.35)
+                    col = ui_mix(col, WARM_CREAM_LT, 0.45)
                 cv.p(gx, gy, col)
     return cv.img
 
@@ -4612,7 +5009,7 @@ _EMPTY_SLOT_MASKS = {
 
 def make_empty_slot_icon(name: str) -> Image.Image:
     cv = Canvas(16, 16)
-    col = ui_mix(UI_MUTED, UI_PURPLE, 0.25)
+    col = ui_mix(WARM_CREAM_SH, WARM_CREAM_LT, 0.35)
     for y, bits in enumerate(_EMPTY_SLOT_MASKS[name]):
         for x in range(16):
             if bits & (1 << x):
@@ -4799,7 +5196,10 @@ def _mock_icon(icons: Image.Image, idx: int) -> Image.Image:
     return icons.crop((gx, gy, gx + ICON_CELL_W, gy + ICON_CELL_H))
 
 
-def _mock_finalize(scene: Image.Image, title: str, subtitle: str, badge: str) -> Image.Image:
+def _mock_finalize(scene: Image.Image, title: str, subtitle: str, badge: str,
+                   accent: tuple[Color, Color] = (UI_PURPLE, UI_PINK),
+                   badge_fill: Color = c("#1D1238"), badge_text: Color = UI_LAV,
+                   subtitle_color: Color = UI_MUTED) -> Image.Image:
     scale = 3
     scaled = scene.resize((scene.width * scale, scene.height * scale), Image.Resampling.NEAREST)
     bar_h = 92
@@ -4815,15 +5215,15 @@ def _mock_finalize(scene: Image.Image, title: str, subtitle: str, badge: str) ->
         title_font = sub_font = badge_font = ImageFont.load_default()
     y0 = scaled.height
     for x in range(scaled.width):
-        d.line((x, y0, x, y0 + 3), fill=ui_mix(UI_PURPLE, UI_PINK, x / max(1, scaled.width - 1)))
+        d.line((x, y0, x, y0 + 3), fill=ui_mix(accent[0], accent[1], x / max(1, scaled.width - 1)))
     d.text((24, y0 + 18), title, font=title_font, fill=UI_WHITE)
-    d.text((24, y0 + 46), subtitle, font=sub_font, fill=UI_MUTED)
+    d.text((24, y0 + 46), subtitle, font=sub_font, fill=subtitle_color)
     bb = d.textbbox((0, 0), badge, font=badge_font)
     bw = bb[2] - bb[0]
     bx1 = scaled.width - 24
     bx0 = bx1 - bw - 28
-    d.rounded_rectangle((bx0, y0 + 22, bx1, y0 + 54), radius=8, fill=c("#1D1238"), outline=UI_PURPLE, width=2)
-    d.text((bx0 + 14, y0 + 32), badge, font=badge_font, fill=UI_LAV)
+    d.rounded_rectangle((bx0, y0 + 22, bx1, y0 + 54), radius=8, fill=badge_fill, outline=accent[0], width=2)
+    d.text((bx0 + 14, y0 + 32), badge, font=badge_font, fill=badge_text)
     return out
 
 
@@ -5207,7 +5607,7 @@ def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image, badges: d
 def _mock_avatar_base() -> Image.Image:
     """17x43 blocky stand-in for the player model in the inventory preview windows (mock art, not a skin)."""
     cv = Canvas(17, 43)
-    skin, hair, shirt, pants, shoe = c("#F1C27D"), c("#6B4A2F"), UI_PURPLE, c("#2B1A52"), c("#0F0820")
+    skin, hair, shirt, pants, shoe = c("#F1C27D"), c("#6B4A2F"), WARM_ORANGE, WARM_PANEL_DK, WARM_INK
     cv.rect(2, 0, 14, 12, skin)                 # head
     cv.rect(2, 0, 14, 3, hair)
     cv.rect(2, 4, 3, 6, hair)
@@ -5218,7 +5618,7 @@ def _mock_avatar_base() -> Image.Image:
     cv.rect(3, 14, 13, 28, shirt)               # torso
     cv.rect(3, 14, 13, 15, ui_mix(shirt, UI_WHITE, 0.3))
     cv.rect(3, 26, 13, 28, c("#2B1749"))
-    cv.rect(7, 16, 9, 18, UI_GOLD)
+    cv.rect(7, 16, 9, 18, WARM_GOLD)
     cv.rect(0, 14, 2, 27, shirt)                # arms
     cv.rect(14, 14, 16, 27, shirt)
     cv.rect(0, 24, 2, 27, skin)
@@ -5240,10 +5640,10 @@ def _mock_place_avatar(dst: Image.Image, cx: int, bottom: int, height: int) -> N
 def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str, Image.Image]) -> Image.Image:
     """Mock-up of the survival inventory and the three creative inventory screens, drawn with the real pack textures."""
     W, H = 604, 216
-    scene = Image.new("RGBA", (W, H), c("#1B1030"))
+    scene = Image.new("RGBA", (W, H), c("#23160F"))
     sp = scene.load()
     for y in range(H):
-        col = ui_mix(c("#1B1030"), c("#3A1F63"), y / (H - 1))
+        col = ui_mix(c("#23160F"), c("#3D2617"), y / (H - 1))
         for x in range(W):
             sp[x, y] = col
     font = _mock_font(12)
@@ -5317,9 +5717,13 @@ def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str
         put_item(hx + 8 + 18 * i, hy + 111, key)
     return _mock_finalize(
         scene,
-        "SONION MC INVENTORIES",
-        "Mock-up: survival inventory, creative item tab and creative Survival Inventory tab, drawn with the pack textures.",
+        "TASTY TREATS INVENTORIES",
+        "Warm brown and cream mock-up: survival inventory, creative item tab and creative Survival Inventory tab, drawn with the pack textures.",
         "Tasty Treats pack",
+        accent=(WARM_ORANGE_L, WARM_CREAM_LT),
+        badge_fill=WARM_PANEL_DK,
+        badge_text=WARM_CREAM_LT,
+        subtitle_color=WARM_CREAM_SH,
     )
 
 
@@ -5592,16 +5996,21 @@ def main() -> None:
     humanoid.save(EQUIP_DIR / "humanoid" / "cheese.png")
     leggings.save(EQUIP_DIR / "humanoid_leggings" / "cheese.png")
     write_cheese_equipment_json()
+    GUI_CONTAINER_DIR.mkdir(parents=True, exist_ok=True)
+    generic_chest = make_generic_chest_texture()
+    generic_chest.save(GUI_CONTAINER_DIR / "generic_54.png")
     tiles = make_menu_tiles()
     write_menu_tiles(tiles)
+    write_layered_ui_assets(tiles, oven_textures, pan_item)
     write_cheese_block_assets(make_cheese_block_textures())
     icon = make_icon(sprites)
     icon.save(PACK / "pack.png")
     preview = make_preview(sprites)
     preview.save(DOCS / "preview.png")
-    gui_preview = make_gui_preview(tiles, sprites, dishes, pan_item, oven_textures)
+    gui_preview = make_gui_preview(tiles, sprites, dishes, pan_item, oven_textures, generic_chest)
     gui_preview.save(DOCS / "gui_preview.png")
-    make_cook_menu_preview(tiles, dishes, oven_textures, pan_item).save(DOCS / "cook_menu_preview.png")
+    make_cook_menu_preview(tiles, sprites, dishes, oven_textures, pan_item, generic_chest).save(DOCS / "cook_menu_preview.png")
+    make_recipe_book_preview(tiles, dishes, generic_chest).save(DOCS / "recipe_book_preview.png")
     logo, divider, icons, sidebar_bg = write_sonion_font_assets()
     hud = make_sonion_hud_textures()
     inv = make_sonion_inventory_textures()
@@ -5613,7 +6022,7 @@ def main() -> None:
     make_sonion_inventory_preview(sprites, inv).save(DOCS / "sonion_inventory_preview.png")
     make_cooking_preview(dishes, pan_item, oven_textures).save(DOCS / "cooking_preview.png")
     make_rank_badge_preview(rank_badges).save(DOCS / "rank_badges_preview.png")
-    print("Wrote textures, 14 cooked dish sprites, SonionCooking cookware models and textures, food item assets, worn armor layers, equipment asset, vanilla-style menu tiles, placed cheese models, pack icon, previews, cooking menu mock-up, Sonion font glyphs, HUD sprites, inventory GUIs, Sonion mock-ups, 12 rank badges (ranks:ui font) and rank badge mock-up.")
+    print("Wrote textures, 14 cooked dish sprites, SonionCooking cookware models and textures, food item assets, worn armor layers, equipment asset, warm brown/cream menu tiles, generic_54 chest texture, placed cheese models, pack icon, previews, cooking menu and Recipe Book mock-ups, Sonion font glyphs, HUD sprites, warm inventory GUIs, Sonion mock-ups, 12 rank badges (ranks:ui font) and rank badge mock-up.")
 
 
 if __name__ == "__main__":

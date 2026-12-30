@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "foodpack:item/loaded_fries",
+    "layer1": "foodpack:item/ui/result_ring"
+  }
+}

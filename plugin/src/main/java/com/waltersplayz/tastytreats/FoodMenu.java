@@ -21,8 +21,11 @@ import org.bukkit.inventory.ItemStack;
  * Builds the custom 54-slot chest menu that {@code /customfoods} opens.
  *
  * <p>The frame and background are drawn with paper items that use the resource
- * pack's vanilla-gray {@code foodpack:menu/*} item models, so the chest has a
- * classic container look. There are two pages:</p>
+ * pack's warm brown, amber and cream {@code foodpack:menu/page_*} item models,
+ * so the chest has a framed parchment page look. Food, armor, cookware and
+ * arrow buttons use two-layer {@code foodpack:page/<id>} models that draw the
+ * page_bg tile behind the icon, so each button cell matches the page.
+ * There are two pages:</p>
  * <ul>
  *   <li><b>Main page:</b> the five classic foods in the top row, the four
  *       Cheese Armor pieces in the row below, and an arrow button to the
@@ -59,7 +62,7 @@ public final class FoodMenu implements InventoryHolder {
     public static final int ACCENT_C = 34;
 
     private static final String MODEL_NAMESPACE = "foodpack";
-    private static final Component TITLE = Component.text("Tasty Treats", NamedTextColor.DARK_GRAY)
+    private static final Component TITLE = Component.text("Tasty Treats", NamedTextColor.WHITE)
         .decoration(TextDecoration.ITALIC, false);
 
     private final FoodService foodService;
@@ -92,9 +95,28 @@ public final class FoodMenu implements InventoryHolder {
         player.playSound(player.getLocation(), "block.chest.open", 0.6F, 1.2F);
     }
 
-    /** The plain dark-gray menu title, shown like a vanilla container title. */
+    /** The plain white menu title, readable on the dark chest frame. */
     public static Component title() {
         return TITLE;
+    }
+
+    /**
+     * Item model for a parchment-page button: the two-layer model draws the
+     * page_bg tile behind the icon, so the item cell matches the page.
+     */
+    static NamespacedKey pageModel(String itemId) {
+        return Objects.requireNonNull(
+            NamespacedKey.fromString(MODEL_NAMESPACE + ":page/" + itemId),
+            "page model for " + itemId
+        );
+    }
+
+    /** Item model for a finished dish shown inside the gold result ring. */
+    static NamespacedKey resultModel(String dishId) {
+        return Objects.requireNonNull(
+            NamespacedKey.fromString(MODEL_NAMESPACE + ":result/" + dishId),
+            "result model for " + dishId
+        );
     }
 
     @Override
@@ -125,28 +147,28 @@ public final class FoodMenu implements InventoryHolder {
 
     private void fill() {
         for (int slot = 0; slot < SIZE; slot++) {
-            inventory.setItem(slot, tile("bg"));
+            inventory.setItem(slot, tile("page_bg"));
         }
 
-        inventory.setItem(0, tile("border_tl"));
+        inventory.setItem(0, tile("page_border_tl"));
         for (int col = 1; col < 8; col++) {
-            inventory.setItem(col, tile("border_t"));
+            inventory.setItem(col, tile("page_border_t"));
         }
-        inventory.setItem(8, tile("border_tr"));
+        inventory.setItem(8, tile("page_border_tr"));
 
         for (int row = 1; row <= 4; row++) {
-            inventory.setItem(row * 9, tile("border_l"));
-            inventory.setItem(row * 9 + 8, tile("border_r"));
+            inventory.setItem(row * 9, tile("page_border_l"));
+            inventory.setItem(row * 9 + 8, tile("page_border_r"));
         }
 
-        inventory.setItem(45, tile("border_bl"));
+        inventory.setItem(45, tile("page_border_bl"));
         for (int col = 1; col < 8; col++) {
-            inventory.setItem(45 + col, tile("border_b"));
+            inventory.setItem(45 + col, tile("page_border_b"));
         }
-        inventory.setItem(53, tile("border_br"));
+        inventory.setItem(53, tile("page_border_br"));
 
         if (page == Page.MAIN) {
-            inventory.setItem(ACCENT_A, tile("accent"));
+            inventory.setItem(ACCENT_A, tile("page_accent"));
             for (Map.Entry<Integer, FoodType> entry : FOOD_SLOTS.entrySet()) {
                 inventory.setItem(entry.getKey(), foodButton(entry.getValue()));
             }
@@ -155,8 +177,8 @@ public final class FoodMenu implements InventoryHolder {
             }
             inventory.setItem(NAV_NEXT_SLOT, navButton("Cooked Dishes", "14 oven dishes, the Oven and the Frying Pan", "next page"));
         } else {
-            inventory.setItem(ACCENT_B, tile("accent"));
-            inventory.setItem(ACCENT_C, tile("accent"));
+            inventory.setItem(ACCENT_B, tile("page_accent"));
+            inventory.setItem(ACCENT_C, tile("page_accent"));
             for (Map.Entry<Integer, FoodType> entry : COOKED_SLOTS.entrySet()) {
                 inventory.setItem(entry.getKey(), cookedButton(entry.getValue()));
             }
@@ -169,6 +191,7 @@ public final class FoodMenu implements InventoryHolder {
     private ItemStack navButton(String name, String description, String clickHint) {
         ItemStack button = new ItemStack(Material.ARROW, 1);
         button.editMeta(meta -> {
+            meta.setItemModel(pageModel("nav_arrow"));
             meta.customName(Component.text(name, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
             meta.lore(List.of(
                 Component.text(description + ".", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false),
@@ -181,6 +204,7 @@ public final class FoodMenu implements InventoryHolder {
     private ItemStack foodButton(FoodType type) {
         ItemStack button = foodService.createItem(type, 1);
         button.editMeta(meta -> {
+            meta.setItemModel(pageModel(type.id()));
             List<Component> lore = copyLore(meta.lore());
             lore.add(Component.empty());
             addCraftLine(lore, type.id());
@@ -195,6 +219,7 @@ public final class FoodMenu implements InventoryHolder {
         ItemStack button = foodService.createItem(type, 1);
         OvenRecipe recipe = OvenRecipe.forDish(type).orElse(null);
         button.editMeta(meta -> {
+            meta.setItemModel(pageModel(type.id()));
             List<Component> lore = copyLore(meta.lore());
             lore.add(Component.empty());
             if (recipe != null) {
@@ -210,6 +235,7 @@ public final class FoodMenu implements InventoryHolder {
     private ItemStack cookwareButton(CookwareType type) {
         ItemStack button = cookwareService.createItem(type, 1);
         button.editMeta(meta -> {
+            meta.setItemModel(pageModel(type.id()));
             List<Component> lore = copyLore(meta.lore());
             lore.add(Component.empty());
             addCraftLine(lore, type.id());
@@ -222,6 +248,7 @@ public final class FoodMenu implements InventoryHolder {
     private ItemStack armorButton(CheeseArmorPiece piece) {
         ItemStack button = armorService.createItem(piece);
         button.editMeta(meta -> {
+            meta.setItemModel(pageModel(piece.id()));
             List<Component> lore = copyLore(meta.lore());
             lore.add(Component.empty());
             addCraftLine(lore, piece.id());

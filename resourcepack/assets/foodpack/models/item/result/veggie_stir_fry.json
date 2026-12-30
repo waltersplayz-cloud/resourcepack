@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "foodpack:item/veggie_stir_fry",
+    "layer1": "foodpack:item/ui/result_ring"
+  }
+}

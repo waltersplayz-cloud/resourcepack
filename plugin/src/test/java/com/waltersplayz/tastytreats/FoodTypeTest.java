@@ -13,6 +13,7 @@ import java.util.Set;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
@@ -307,6 +308,12 @@ class FoodTypeTest {
         assertEquals(40, FoodMenu.NAV_NEXT_SLOT);
         assertEquals(40, FoodMenu.NAV_BACK_SLOT);
         assertTrue(plainLines(List.of(FoodMenu.title())).contains("Tasty Treats"));
+        assertEquals(NamedTextColor.WHITE, FoodMenu.title().color(), "white title on the dark chest frame");
+        assertEquals("foodpack:page/burger", FoodMenu.pageModel("burger").toString());
+        assertEquals("foodpack:page/cheese_helmet", FoodMenu.pageModel("cheese_helmet").toString());
+        assertEquals("foodpack:page/oven", FoodMenu.pageModel("oven").toString());
+        assertEquals("foodpack:page/nav_arrow", FoodMenu.pageModel("nav_arrow").toString());
+        assertEquals("foodpack:result/fried_egg", FoodMenu.resultModel("fried_egg").toString());
 
         // Cooked dishes page: 14 dishes on two rows, the Oven and the Frying Pan below.
         assertEquals(14, FoodMenu.COOKED_SLOTS.size());
@@ -453,9 +460,14 @@ class FoodTypeTest {
         assertEquals("2 seconds left", CookMenu.secondsLeft(1001L));
         assertEquals("0 seconds left", CookMenu.secondsLeft(0L));
         assertTrue(plainLines(List.of(CookMenu.title())).contains("Oven"));
+        assertEquals(NamedTextColor.WHITE, CookMenu.title().color(), "white title on the dark chest frame");
+        assertEquals("slot", CookMenu.EMPTY_TILE);
+        assertEquals("result", CookMenu.RESULT_TILE);
 
         assertEquals(54, RecipeBookMenu.SIZE);
         assertEquals(40, RecipeBookMenu.BACK_SLOT);
+        assertEquals(28, RecipeBookMenu.ACCENT_A);
+        assertEquals(34, RecipeBookMenu.ACCENT_B);
         assertEquals(14, RecipeBookMenu.RECIPE_SLOTS.length);
         for (int i = 0; i < OvenRecipe.values().length; i++) {
             assertEquals(OvenRecipe.values()[i], RecipeBookMenu.recipeAt(RecipeBookMenu.RECIPE_SLOTS[i]));
@@ -463,6 +475,7 @@ class FoodTypeTest {
         assertEquals(null, RecipeBookMenu.recipeAt(RecipeBookMenu.BACK_SLOT));
         assertEquals(null, RecipeBookMenu.recipeAt(-1));
         assertTrue(plainLines(List.of(RecipeBookMenu.title())).contains("Recipe Book"));
+        assertEquals(NamedTextColor.WHITE, RecipeBookMenu.title().color(), "white title on the dark chest frame");
     }
 
     private static String plainLines(List<Component> components) {

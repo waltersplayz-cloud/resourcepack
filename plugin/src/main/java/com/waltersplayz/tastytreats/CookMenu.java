@@ -17,8 +17,10 @@ import org.bukkit.inventory.ItemStack;
  * The 27-slot, furnace-shaped cooking menu that opens when a player
  * right-clicks an Oven with a Frying Pan on top.
  *
- * <p>The frame uses the resource pack's vanilla-gray {@code foodpack:menu/*}
- * tiles. The layout follows a vanilla furnace: four ingredient slots sit in a
+ * <p>The frame uses the resource pack's warm brown, amber and cream
+ * {@code foodpack:menu/*} tiles. Real buttons and items sit in the chest's own
+ * dark, orange-rimmed slots, so their background matches the UI. The layout
+ * follows a vanilla furnace: four ingredient slots sit in a
  * 2×2 grid on the left, the flame tile sits above the pan slot, the progress
  * arrow points right to the result slot, and the Cook button sits below the
  * arrow. The Recipe Book button is in the bottom-right corner. The Cook button
@@ -38,8 +40,9 @@ public final class CookMenu implements InventoryHolder {
     public static final int RECIPE_BOOK_SLOT = 25;
     public static final int COOK_BARS = 10;
     public static final String EMPTY_TILE = "slot";
+    public static final String RESULT_TILE = "result";
 
-    static final Component TITLE = Component.text("Oven", NamedTextColor.DARK_GRAY)
+    static final Component TITLE = Component.text("Oven", NamedTextColor.WHITE)
         .decoration(TextDecoration.ITALIC, false);
 
     private final FoodService foodService;
@@ -67,7 +70,7 @@ public final class CookMenu implements InventoryHolder {
         return menu;
     }
 
-    /** The plain dark-gray menu title, shown like a vanilla container title. */
+    /** The plain white menu title, readable on the dark chest frame. */
     public static Component title() {
         return TITLE;
     }
@@ -139,12 +142,13 @@ public final class CookMenu implements InventoryHolder {
             inventory.setItem(col, FoodMenu.tile("border_t"));
         }
         inventory.setItem(8, FoodMenu.tile("border_tr"));
-        for (int row = 1; row <= 2; row++) {
-            inventory.setItem(row * 9, FoodMenu.tile("border_l"));
-            inventory.setItem(row * 9 + 8, FoodMenu.tile("border_r"));
-        }
+        inventory.setItem(9, FoodMenu.tile("border_l"));
+        inventory.setItem(17, FoodMenu.tile("border_r"));
+        inventory.setItem(18, FoodMenu.tile("border_bl"));
+        inventory.setItem(26, FoodMenu.tile("border_br"));
         inventory.setItem(FLAME_SLOT, FoodMenu.tile("flame_0"));
         inventory.setItem(ARROW_SLOT, FoodMenu.tile("arrow_0"));
+        inventory.setItem(RESULT_SLOT, FoodMenu.tile(RESULT_TILE));
         inventory.setItem(PAN_SLOT, panInfoItem());
         inventory.setItem(RECIPE_BOOK_SLOT, recipeBookButton());
     }
@@ -165,13 +169,17 @@ public final class CookMenu implements InventoryHolder {
         inventory.setItem(ARROW_SLOT, FoodMenu.tile(arrowTile(percent, state)));
         OvenRecipe recipe = ovenService.recipeOf(oven).orElse(null);
         if (state == OvenService.State.DONE && recipe != null) {
-            inventory.setItem(RESULT_SLOT, foodService.createItem(recipe.dish(), 1));
+            // Display-only two-layer model: the dish sits inside the gold result ring. Taking
+            // the result calls OvenService.takeResult, which returns a fresh plain dish item.
+            ItemStack result = foodService.createItem(recipe.dish(), 1);
+            result.editMeta(meta -> meta.setItemModel(FoodMenu.resultModel(recipe.dish().id())));
+            inventory.setItem(RESULT_SLOT, result);
             inventory.setItem(COOK_SLOT, doneButton(recipe));
         } else if (state == OvenService.State.COOKING && recipe != null) {
-            inventory.setItem(RESULT_SLOT, FoodMenu.tile(EMPTY_TILE));
+            inventory.setItem(RESULT_SLOT, FoodMenu.tile(RESULT_TILE));
             inventory.setItem(COOK_SLOT, cookingButton(recipe, percent, ovenService.remainingMillis(oven)));
         } else {
-            inventory.setItem(RESULT_SLOT, FoodMenu.tile(EMPTY_TILE));
+            inventory.setItem(RESULT_SLOT, FoodMenu.tile(RESULT_TILE));
             OvenRecipe match = ovenService.matchingRecipe(oven).orElse(null);
             inventory.setItem(COOK_SLOT, match != null ? readyButton(match) : idleButton());
         }

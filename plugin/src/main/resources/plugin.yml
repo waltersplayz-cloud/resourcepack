@@ -1,8 +1,8 @@
 name: TastyTreats
-version: '1.5.0'
+version: '1.6.0'
 main: com.waltersplayz.tastytreats.TastyTreatsPlugin
 api-version: '26.2'
-description: Custom foods, an Oven and Frying Pan cooking system with 14 cooked dishes, a vanilla-style furnace cooking menu, Cheese Armor, crafting recipes, a placeable cheese block, and a custom item menu for Paper 26.2.
+description: Custom foods, an Oven and Frying Pan cooking system with 14 cooked dishes, a warm brown and cream furnace cooking menu, Cheese Armor, crafting recipes, a placeable cheese block, and a custom item menu for Paper 26.2.
 author: waltersplayz-cloud
 
 commands:
