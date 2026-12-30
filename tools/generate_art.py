@@ -5115,8 +5115,8 @@ def _mock_head(seed: int) -> Image.Image:
 
 
 def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image, badges: dict[str, tuple[str, str, int, Image.Image]]) -> Image.Image:
-    W, H = 330, 244
-    scene = _mock_scene(W, H, horizon=180)
+    W, H = 330, 232
+    scene = _mock_scene(W, H, horizon=170)
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
     od.rounded_rectangle((10, 6, W - 11, H - 7), radius=6, fill=(12, 8, 26, 168), outline=c("#4A3272"), width=1)
@@ -5165,37 +5165,37 @@ def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image, badges: d
         badge = badges[group][3]
         scene.alpha_composite(_mock_head(seed), (col_x, y + 1))
         x = col_x + 11
-        scene.alpha_composite(badge, (x, y - 3))
+        scene.alpha_composite(badge, (x, y - 1))
         x += badge.width + 5
         _mock_text(scene, x, y, name, font, color=UI_WHITE)
         px = col_x + col_w - ping_w
         _mock_text(scene, px, y, ping, font, color=UI_CYAN)
         _mock_text(scene, px + 1, y, ping, font, color=UI_CYAN, shadow=False)
-        y += 15
+        y += 13
 
     # Footer: divider, balance + ping, world + time, memory, divider.
-    _mock_grad_bar(scene, cx, 182, 192, 2)
-    _mock_seg_line(scene, icons, cx, 188, [
+    _mock_grad_bar(scene, cx, 172, 192, 2)
+    _mock_seg_line(scene, icons, cx, 178, [
         ("icon", 3), ("gap", 4),
         ("text", "Balance: ", UI_LAV, False, None), ("text", "$12,345", UI_GREEN, True, None),
         ("gap", 14),
         ("icon", 7), ("gap", 4),
         ("text", "Ping: ", UI_LAV, False, None), ("text", "24ms", UI_CYAN, True, None),
     ], font)
-    _mock_seg_line(scene, icons, cx, 199, [
+    _mock_seg_line(scene, icons, cx, 189, [
         ("icon", 6), ("gap", 4),
         ("text", "World: ", UI_LAV, False, None), ("text", "world", UI_LAV, True, None),
         ("gap", 14),
         ("icon", 9), ("gap", 4),
         ("text", "14:32", UI_MUTED, False, None),
     ], font)
-    _mock_seg_line(scene, icons, cx, 210, [
+    _mock_seg_line(scene, icons, cx, 200, [
         ("text", "Memory: ", UI_MUTED, False, None),
         ("text", "412", UI_LAV, False, None),
         ("text", "/", c("#5A4A7A"), False, None),
         ("text", "1024 MB", UI_LAV, False, None),
     ], font)
-    _mock_grad_bar(scene, cx, 222, 192, 2)
+    _mock_grad_bar(scene, cx, 212, 192, 2)
     return _mock_finalize(
         scene,
         "SONION MC TAB LIST",
@@ -5329,8 +5329,8 @@ def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str
 RANKS_NS = PACK / "assets" / "ranks"
 RANKS_FONT_TEX = RANKS_NS / "textures" / "font"
 RANKS_FONT_DIR = RANKS_NS / "font"
-RANK_BADGE_H = 14
-RANK_BADGE_ASCENT = 10
+RANK_BADGE_H = 9
+RANK_BADGE_ASCENT = 8
 
 # (TAB/LuckPerms group id, badge text, base colour, code point, texture name)
 RANK_BADGES: list[tuple[str, str, str, int, str]] = [
@@ -5387,16 +5387,20 @@ def rank_text_width(text: str) -> int:
 
 
 def make_rank_badge(text: str, hex_code: str) -> Image.Image:
-    """Draws one rounded, beveled rank pill with white 5x7 text and a drop shadow."""
+    """Draws one 9 px rounded rank pill with white 5x7 text, a dark outline and edge shading.
+
+    At ascent 8 the glyph top is y - 1 and its bottom is y + 8 (for text top y),
+    so the badge fits a 9 px tab-list row and the 10 px nametag background box
+    (y - 1 to y + 9) without overlapping the next row.
+    """
     base = c(hex_code)
     white = c("#FFFFFF")
     dark = c("#120E18")
-    outline = ui_mix(base, dark, 0.72)
-    highlight = ui_mix(base, white, 0.34)
-    shade = ui_mix(base, dark, 0.28)
-    left_edge = ui_mix(base, white, 0.16)
-    right_edge = ui_mix(base, dark, 0.16)
-    text_shadow = ui_mix(base, c("#08060C"), 0.70)
+    outline = ui_mix(base, dark, 0.68)
+    top_edge = ui_mix(base, white, 0.20)
+    left_edge = ui_mix(base, white, 0.10)
+    right_edge = ui_mix(base, dark, 0.14)
+    bottom_edge = ui_mix(base, dark, 0.26)
     w = rank_text_width(text) + 12
     h = RANK_BADGE_H
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -5406,7 +5410,8 @@ def make_rank_badge(text: str, hex_code: str) -> Image.Image:
         if 0 <= x < w and 0 <= y < h:
             px[x, y] = color
 
-    # Rounded pixel capsule: 1 px outline, corners cut one step on each side.
+    # Rounded pixel capsule: 1 px outline, corners cut one step on each side,
+    # a lighter inner top edge and a darker inner bottom edge.
     for y in range(h):
         for x in range(w):
             if y in (0, h - 1):
@@ -5417,7 +5422,7 @@ def make_rank_badge(text: str, hex_code: str) -> Image.Image:
                 if x in (1, w - 2):
                     put(x, y, outline)
                 elif 2 <= x <= w - 3:
-                    put(x, y, highlight if y == 1 else shade)
+                    put(x, y, top_edge if y == 1 else bottom_edge)
                 continue
             if x in (0, w - 1):
                 put(x, y, outline)
@@ -5428,23 +5433,14 @@ def make_rank_badge(text: str, hex_code: str) -> Image.Image:
             else:
                 put(x, y, base)
 
-    # 5x7 text, centered vertically (rows 4..10 in the 14 px pill).
-    x0, y0 = 6, 4
-    cursor = x0
+    # 5x7 white text, one pixel inside the top and bottom outline (rows 1..7).
+    cursor = 6
     for ch in text:
         glyph = RANK_FONT_5X7[ch]
         for gy, row in enumerate(glyph):
             for gx, bit in enumerate(row):
                 if bit == "1":
-                    put(cursor + gx + 1, y0 + gy + 1, text_shadow)
-        cursor += 6
-    cursor = x0
-    for ch in text:
-        glyph = RANK_FONT_5X7[ch]
-        for gy, row in enumerate(glyph):
-            for gx, bit in enumerate(row):
-                if bit == "1":
-                    put(cursor + gx, y0 + gy, white)
+                    put(cursor + gx, 1 + gy, white)
         cursor += 6
     return img
 
@@ -5538,7 +5534,7 @@ def make_rank_badge_preview(badges: dict[str, tuple[str, str, int, Image.Image]]
         x0 = 754
         if x0 + plate_w > sx1 - 6:
             x0 = sx1 - 6 - plate_w
-        pd.rectangle((x0, y - 4, x0 + plate_w, y + bh + 4), fill=(0, 0, 0, 105))
+        pd.rectangle((x0, y - 1, x0 + plate_w, y + bh + 1), fill=(0, 0, 0, 105))
         placed.append((group, player, y, x0, bw, bh))
     img.alpha_composite(plates)
     for group, player, y, x0, bw, bh in placed:
