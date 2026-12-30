@@ -115,16 +115,16 @@ public enum FoodType {
         0.0, 0.20, 4.0, false,
         Set.of("omelette", "omelet", "cheese_omelette")
     ),
-    HASH_BROWNS(
-        "hash_browns",
-        "Hash Browns",
-        TextColor.color(0xE0A44C),
-        "Golden shredded potato patties, crisp all over.",
+    BREAKFAST_PLATE(
+        "breakfast_plate",
+        "Breakfast Plate",
+        TextColor.color(0xFFC85A),
+        "Egg, crispy bacon and golden toast on one plate.",
         "When eaten:",
-        8, 9.0F,
-        1.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
-        0.0, 0.15, 2.0, false,
-        Set.of("hashbrowns", "hash_brown", "hashbrown")
+        12, 14.0F,
+        2.2F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.15, 4.0, false,
+        Set.of("breakfast", "full_breakfast", "eggs_and_bacon")
     ),
     PANCAKES(
         "pancakes",
@@ -137,27 +137,27 @@ public enum FoodType {
         0.0, 0.20, 0.0, false,
         Set.of("pancake", "flapjacks")
     ),
-    FRENCH_TOAST(
-        "french_toast",
-        "French Toast",
-        TextColor.color(0xF0C070),
-        "Golden bread soaked in egg and fried.",
+    CHORUS_CREPE(
+        "chorus_crepe",
+        "Chorus Crepe",
+        TextColor.color(0xC48BFF),
+        "A violet crepe folded with sweet chorus fruit.",
         "When eaten:",
-        8, 9.0F,
-        1.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
-        0.0, 0.0, 2.0, true,
-        Set.of("frenchtoast", "eggy_bread")
+        10, 12.0F,
+        1.8F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.20, 2.0, true,
+        Set.of("crepe", "chorus_crepes", "ender_crepe")
     ),
-    WAFFLES(
-        "waffles",
-        "Waffles",
-        TextColor.color(0xF5A93C),
-        "Crisp golden waffles with honey pockets.",
+    DONUT(
+        "donut",
+        "Donut",
+        TextColor.color(0xFF8FC7),
+        "A soft donut with pink berry glaze and sprinkles.",
         "When eaten:",
-        10, 11.0F,
-        2.0F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        9, 10.0F,
+        1.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.0, 0.20, 2.0, false,
-        Set.of("waffle")
+        Set.of("doughnut", "donuts", "doughnuts")
     ),
     FISH_AND_CHIPS(
         "fish_and_chips",
@@ -181,27 +181,27 @@ public enum FoodType {
         0.0, 0.10, 0.0, true,
         Set.of("salmon", "grilled_salmon", "berry_salmon")
     ),
-    ROAST_CHICKEN(
-        "roast_chicken",
-        "Roast Chicken",
-        TextColor.color(0xD9973F),
-        "A whole roast chicken with vegetables.",
+    STEAK_DINNER(
+        "steak_dinner",
+        "Steak Dinner",
+        TextColor.color(0xE0784A),
+        "A seared steak with roast carrots and potatoes.",
         "When eaten:",
         14, 16.0F,
         2.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
-        0.0, 0.0, 6.0, false,
-        Set.of("roasted_chicken", "chicken_dinner")
-    ),
-    BEEF_STEW(
-        "beef_stew",
-        "Hearty Beef Stew",
-        TextColor.color(0xC65A2E),
-        "A rich bowl of beef, carrots and potatoes.",
-        "When eaten:",
-        14, 18.0F,
-        2.6F, ItemUseAnimation.EAT, "entity.generic.eat", true,
         0.0, 0.0, 8.0, true,
-        Set.of("beef_stew", "stew", "hearty_stew")
+        Set.of("steak", "steak_and_potatoes", "beef_dinner")
+    ),
+    NUGGETS(
+        "nuggets",
+        "Chicken Nuggets",
+        TextColor.color(0xF0B95A),
+        "Crispy golden chicken nuggets, hot from the pan.",
+        "When eaten:",
+        10, 11.0F,
+        1.8F, ItemUseAnimation.EAT, "entity.generic.eat", true,
+        0.0, 0.10, 2.0, false,
+        Set.of("nugget", "chicken_nuggets", "chicken_nugget")
     ),
     VEGGIE_STIR_FRY(
         "veggie_stir_fry",

@@ -6,7 +6,6 @@ import java.util.Objects;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Interaction;
@@ -18,7 +17,9 @@ import org.bukkit.inventory.ItemStack;
 /**
  * The Oven's recipe book page: every oven recipe as a dish button that lists
  * its ingredients and cook time. Clicking a dish loads those ingredients from
- * the player's inventory into the oven and returns to the cooking menu.
+ * the player's inventory into the oven and returns to the cooking menu. The
+ * gray frame uses the same vanilla-style {@code foodpack:menu/*} tiles as the
+ * furnace-shaped cooking menu.
  */
 public final class RecipeBookMenu implements InventoryHolder {
 
@@ -27,9 +28,8 @@ public final class RecipeBookMenu implements InventoryHolder {
     /** Two rows of seven slots; one for each oven recipe. */
     public static final int[] RECIPE_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
 
-    static final Component TITLE = MiniMessage.miniMessage().deserialize(
-        "<gradient:#FFE66D:#FFB52E:#FF8A1F><bold>★ OVEN ★</bold></gradient> <dark_gray>|</dark_gray> <#FFE9A8>Recipe Book"
-    );
+    static final Component TITLE = Component.text("Recipe Book", NamedTextColor.DARK_GRAY)
+        .decoration(TextDecoration.ITALIC, false);
 
     static {
         if (OvenRecipe.values().length > RECIPE_SLOTS.length) {
@@ -61,7 +61,7 @@ public final class RecipeBookMenu implements InventoryHolder {
         return book;
     }
 
-    /** The coloured recipe book title. */
+    /** The plain dark-gray recipe book title, shown like a vanilla container title. */
     public static Component title() {
         return TITLE;
     }

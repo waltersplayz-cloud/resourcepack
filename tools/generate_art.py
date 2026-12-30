@@ -14,8 +14,17 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "resourcepack"
 ITEM_DIR = PACK / "assets" / "foodpack" / "textures" / "item"
 DOCS = ROOT / "docs"
+SONION_DIR = ROOT / "tools" / "sonioncooking"
+SONION_TEX_DIR = SONION_DIR / "textures"
+SONION_MODEL_DIR = SONION_DIR / "models"
 
 Color = tuple[int, int, int, int]
+
+
+def sonion_texture(name: str) -> Image.Image:
+    """Loads one 16x16 texture from the SonionCooking source assets in tools/."""
+    with Image.open(SONION_TEX_DIR / f"{name}.png") as image:
+        return image.convert("RGBA")
 
 
 def c(hex_code: str) -> Color:
@@ -984,127 +993,209 @@ def write_cheese_equipment_json() -> None:
 # ---------------------------------------------------------------------------
 # Custom menu tiles (16x16) for the /customfoods chest menu
 # ---------------------------------------------------------------------------
-MENU_TILES = ["bg", "border_tl", "border_t", "border_tr", "border_l", "border_r", "border_bl", "border_b", "border_br", "accent", "slot"]
+MENU_TILES = [
+    "bg",
+    "border_tl", "border_t", "border_tr", "border_l", "border_r",
+    "border_bl", "border_b", "border_br", "accent", "slot",
+    "flame_0", "flame_1", "flame_2", "flame_3",
+    "arrow_0", "arrow_1", "arrow_2", "arrow_3", "arrow_4",
+]
 
 
 def make_menu_tiles() -> dict[str, Image.Image]:
-    """Dark chocolate tiles with a gold cheese-rind frame for the custom chest menu."""
-    INK = c("#120A06")
-    OUTER = c("#4A2E1C")
-    BG_A = c("#271710")
-    BG_B = c("#2D1B13")
-    SHADE = c("#1B0F0A")
-    GOLD_D = c("#8F5A16")
-    GOLD = c("#E9A62B")
-    GOLD_L = c("#FFCB4F")
-    GOLD_HI = c("#FFF3B0")
-    STUD = c("#6E4212")
+    """Vanilla-gray 16x16 tiles for the furnace-style cooking menu and food menu."""
+    PANEL = c("#C6C6C6")
+    PANEL_L = c("#D9D9D9")
+    PANEL_D = c("#A8A8A8")
+    STONE_A = c("#C2C2C2")
+    STONE_B = c("#CACACA")
+    WHITE = c("#FFFFFF")
+    SHADOW = c("#555555")
+    INK = c("#1E1E1E")
+    SLOT = c("#8B8B8B")
 
-    def base() -> Canvas:
+    def panel() -> Canvas:
+        """Flat vanilla-gray panel with a few subtle stone pixels."""
         cv = Canvas(16, 16)
         for y in range(16):
             for x in range(16):
-                cv.p(x, y, BG_A if ((x // 4) + (y // 4)) % 2 == 0 else BG_B)
-        cv.hline(0, 15, 0, INK)
-        cv.hline(0, 15, 15, INK)
-        cv.vline(0, 0, 15, INK)
-        cv.vline(15, 0, 15, INK)
-        cv.hline(1, 14, 1, OUTER)
-        cv.vline(1, 1, 14, OUTER)
-        cv.hline(1, 14, 14, SHADE)
-        cv.vline(14, 1, 14, SHADE)
-        for x, y in [(2, 2), (13, 2), (2, 13), (13, 13)]:
-            cv.p(x, y, STUD)
+                n = (x * 5 + y * 11 + (x * y) % 7) % 13
+                color = PANEL
+                if n == 0:
+                    color = STONE_A
+                elif n == 1:
+                    color = STONE_B
+                cv.p(x, y, color)
         return cv
 
+    def frame(*edges: str) -> Image.Image:
+        """A panel tile with vanilla white/dark bevels on the named outer edges."""
+        cv = panel()
+        if "top" in edges:
+            cv.hline(0, 15, 0, INK)
+            cv.hline(0, 15, 1, WHITE)
+            cv.hline(0, 15, 2, PANEL_L)
+        if "bottom" in edges:
+            cv.hline(0, 15, 15, INK)
+            cv.hline(0, 15, 14, SHADOW)
+            cv.hline(0, 15, 13, PANEL_D)
+        if "left" in edges:
+            cv.vline(0, 0, 15, INK)
+            cv.vline(1, 0, 15, WHITE)
+            cv.vline(2, 0, 15, PANEL_L)
+        if "right" in edges:
+            cv.vline(15, 0, 15, INK)
+            cv.vline(14, 0, 15, SHADOW)
+            cv.vline(13, 0, 15, PANEL_D)
+        return cv.img
+
     tiles: dict[str, Image.Image] = {}
-    tiles["bg"] = base().img
+    tiles["bg"] = panel().img
+    tiles["border_tl"] = frame("top", "left")
+    tiles["border_t"] = frame("top")
+    tiles["border_tr"] = frame("top", "right")
+    tiles["border_l"] = frame("left")
+    tiles["border_r"] = frame("right")
+    tiles["border_bl"] = frame("bottom", "left")
+    tiles["border_b"] = frame("bottom")
+    tiles["border_br"] = frame("bottom", "right")
 
-    # Top border: a gold cheese-rind bar inlaid in the chocolate tile.
-    top = base()
-    for x in range(1, 15):
-        top.p(x, 1, GOLD_HI if x % 5 == 2 else GOLD_L)
-        top.p(x, 2, GOLD_D if x % 5 == 0 else GOLD)
-        top.p(x, 3, GOLD_D)
-    top.p(2, 2, GOLD_HI)
-    top.p(7, 2, GOLD_HI)
-    top.p(12, 2, GOLD_HI)
-    for x in (4, 9, 14):
-        top.p(x, 4, STUD)
-    tiles["border_t"] = top.img
-
-    # Top-left corner: the gold bar meets a round corner stud with a cheese gem.
-    tl = base()
-    for x in range(5, 15):
-        tl.p(x, 1, GOLD_HI if x % 5 == 2 else GOLD_L)
-        tl.p(x, 2, GOLD_D if x % 5 == 0 else GOLD)
-        tl.p(x, 3, GOLD_D)
-    for y in range(5, 15):
-        tl.p(1, y, GOLD_HI if y % 5 == 2 else GOLD_L)
-        tl.p(2, y, GOLD_D if y % 5 == 0 else GOLD)
-        tl.p(3, y, GOLD_D)
-    tl.rect(1, 1, 5, 5, GOLD_D)
-    tl.rect(2, 2, 4, 4, GOLD_L)
-    tl.rect(2, 2, 3, 3, GOLD_HI)
-    tl.p(4, 3, GOLD)
-    tl.p(3, 4, GOLD)
-    tl.p(4, 4, GOLD)
-    tl.p(6, 1, GOLD_L)
-    tl.p(1, 6, GOLD_L)
-    tiles["border_tl"] = tl.img
-    tiles["border_tr"] = tl.img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    tiles["border_bl"] = tl.img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    tiles["border_br"] = tl.img.transpose(Image.Transpose.ROTATE_180)
-    tiles["border_b"] = top.img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    left = top.img.transpose(Image.Transpose.TRANSPOSE)
-    tiles["border_l"] = left
-    tiles["border_r"] = left.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-
-    # Accent: a four-point cheese-gold sparkle on the dark tile.
-    acc = base()
+    # Accent: a small gold sparkle on the vanilla-gray panel.
+    GOLD_D = c("#A56B1C")
+    GOLD = c("#FFD75E")
+    GOLD_HI = c("#FFF7CC")
+    acc = panel()
     for y in range(4, 7):
-        acc.p(7, y, GOLD_L)
-        acc.p(8, y, GOLD_L)
+        acc.p(7, y, GOLD)
+        acc.p(8, y, GOLD)
     for y in range(9, 12):
-        acc.p(7, y, GOLD_L)
-        acc.p(8, y, GOLD_L)
+        acc.p(7, y, GOLD)
+        acc.p(8, y, GOLD)
     for x in range(4, 7):
-        acc.p(x, 7, GOLD_L)
-        acc.p(x, 8, GOLD_L)
+        acc.p(x, 7, GOLD)
+        acc.p(x, 8, GOLD)
     for x in range(9, 12):
-        acc.p(x, 7, GOLD_L)
-        acc.p(x, 8, GOLD_L)
-    acc.p(7, 3, GOLD)
-    acc.p(8, 3, GOLD)
-    acc.p(7, 12, GOLD)
-    acc.p(8, 12, GOLD)
-    acc.p(3, 7, GOLD)
-    acc.p(3, 8, GOLD)
-    acc.p(12, 7, GOLD)
-    acc.p(12, 8, GOLD)
+        acc.p(x, 7, GOLD)
+        acc.p(x, 8, GOLD)
+    acc.p(7, 3, GOLD_D)
+    acc.p(8, 3, GOLD_D)
+    acc.p(7, 12, GOLD_D)
+    acc.p(8, 12, GOLD_D)
+    acc.p(3, 7, GOLD_D)
+    acc.p(3, 8, GOLD_D)
+    acc.p(12, 7, GOLD_D)
+    acc.p(12, 8, GOLD_D)
     acc.rect(7, 7, 8, 8, GOLD_HI)
-    for x, y in [(5, 5), (10, 5), (5, 10), (10, 10)]:
-        acc.p(x, y, GOLD_D)
-    for x, y in [(4, 4), (11, 4), (4, 11), (11, 11)]:
-        acc.p(x, y, STUD)
     tiles["accent"] = acc.img
 
-    # Slot: a dark inset well for the oven ingredient and result slots.
-    slot = base()
-    WELL_INK = c("#0E0704")
-    WELL_D = c("#1A0F0A")
-    WELL = c("#22140D")
-    WELL_L = c("#3A2418")
-    slot.rect(2, 2, 13, 13, WELL_INK)
-    slot.rect(3, 3, 12, 12, WELL_D)
-    slot.rect(4, 4, 12, 12, WELL)
-    slot.hline(3, 12, 12, WELL_L)
-    slot.vline(12, 3, 12, WELL_L)
-    slot.p(2, 2, STUD)
-    slot.p(13, 2, STUD)
-    slot.p(2, 13, STUD)
-    slot.p(13, 13, STUD)
-    tiles["slot"] = slot.img
+    # Empty slot: flat vanilla slot gray; the GUI slot behind draws the bevel.
+    slot_cv = Canvas(16, 16)
+    slot_cv.rect(0, 0, 15, 15, SLOT)
+    tiles["slot"] = slot_cv.img
+
+    # Flame: unlit is a plain panel tile; stages 1-3 show a growing furnace flame.
+    FLAME_COLORS = {
+        "a": c("#7A2208"),
+        "b": c("#D84412"),
+        "c": c("#FF9E1F"),
+        "d": c("#FFE45C"),
+        "e": c("#FFF8D8"),
+    }
+    FLAME_FRAMES = {
+        1: [
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "........a.......",
+            ".......aba......",
+            "......abcda.....",
+            "......abcdca....",
+            ".....abcddca....",
+            ".....abcddcba...",
+            "......aabbaa....",
+            ".......aaaa.....",
+            "................",
+        ],
+        2: [
+            "................",
+            "................",
+            "................",
+            "................",
+            "........a.......",
+            ".......aba......",
+            ".......aba......",
+            "......abca......",
+            ".....abcdca.a...",
+            ".....abcdcaba...",
+            "....abcddccba...",
+            "....abcddcbba...",
+            "....abcddccba...",
+            ".....abcddcba...",
+            "......aabbaa....",
+            ".......aaaa.....",
+        ],
+        3: [
+            "................",
+            "................",
+            "........a.......",
+            ".......aba......",
+            ".......aba......",
+            "......abca..a...",
+            "......abca.aba..",
+            ".....abcdcaabca.",
+            ".....abcdcabcba.",
+            "....abcddccbcba.",
+            "....abcddccdcba.",
+            "...abcddcccddcba",
+            "...abcddcccddcba",
+            "....abcdccddcba.",
+            ".....abcdddcba..",
+            "......aabbbaa...",
+        ],
+    }
+    tiles["flame_0"] = panel().img
+    for stage, rows in FLAME_FRAMES.items():
+        assert len(rows) == 16 and all(len(row) == 16 for row in rows), "flame stage " + str(stage)
+        fl = panel()
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in FLAME_COLORS:
+                    fl.p(x, y, FLAME_COLORS[ch])
+        tiles[f"flame_{stage}"] = fl.img
+
+    # Arrow: a furnace progress arrow. Stage 0 is dark, 1-4 fill from left to right.
+    arrow_mask: set[tuple[int, int]] = set()
+    for x in range(2, 11):
+        for y in range(6, 10):
+            arrow_mask.add((x, y))
+    for x in range(10, 15):
+        half = 14 - x
+        ys = (7, 8) if half == 0 else range(8 - half, 8 + half)
+        for y in ys:
+            arrow_mask.add((x, y))
+    arrow_outline = {
+        (x, y) for x, y in arrow_mask
+        if any((x + dx, y + dy) not in arrow_mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    }
+    ARROW_DARK = c("#3A3A3A")
+    ARROW_EMPTY = c("#7A7A7A")
+    ARROW_FILL = c("#FFFFFF")
+    ARROW_FILL_SH = c("#E0E0E0")
+    for stage, threshold in enumerate((0, 4, 7, 10, 14)):
+        ar = panel()
+        for x, y in sorted(arrow_mask):
+            if (x, y) in arrow_outline:
+                color = ARROW_DARK
+            elif stage > 0 and x <= threshold:
+                color = ARROW_FILL if y <= 7 else ARROW_FILL_SH
+            else:
+                color = ARROW_EMPTY
+            ar.p(x, y, color)
+        tiles[f"arrow_{stage}"] = ar.img
     return tiles
 
 
@@ -1200,17 +1291,9 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
             return cv.img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         return cv.img
 
-    oven_icon = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    S = 18
-    a = (4, 27)
-    b = (4 + S, 27)
-    cp = (b[0] + 0.55 * S, b[1] - 0.45 * S)
-    dp = (a[0] + 0.55 * S, a[1] - 0.45 * S)
-    draw_texture_quad(oven_icon, oven_tex["front"].resize((S, S), Image.Resampling.NEAREST), a, b, (4, 27))
-    draw_texture_quad(oven_icon, oven_tex["top"].resize((S, S), Image.Resampling.NEAREST), dp, cp, a)
-    draw_texture_quad(oven_icon, oven_tex["side"].resize((S, S), Image.Resampling.NEAREST), b, cp, (b[0], b[1] + S), 0.72)
+    oven_icon = oven_item_icon(oven_tex, 32)
 
-    def render_page(page_title: str, family: str, icons: dict[int, Image.Image], tile_overrides: dict[int, str], caption: str) -> Image.Image:
+    def render_page(page_title: str, icons: dict[int, Image.Image], tile_overrides: dict[int, str], caption: str) -> Image.Image:
         page = Image.new("RGBA", (win_w, total_h), c("#101F21"))
         d = ImageDraw.Draw(page)
         for y in range(total_h):
@@ -1234,23 +1317,8 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
         d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
         tb = d.textbbox((0, 0), page_title, font=title_font)
         tw = tb[2] - tb[0]
-        mb = d.textbbox((0, 0), family, font=title_font)
-        mw = mb[2] - mb[0]
-        gap = 22
-        star = 18
-        total = star + 12 + tw + 12 + star + gap + mw
-        cx = (win_w - total) // 2
         ty = wy0 + 27
-        draw_star(d, cx + star // 2, ty + 8, star // 2 + 1, c("#FFD45C"))
-        cx += star + 12
-        for i, ch in enumerate(page_title):
-            cw = d.textlength(ch, font=title_font)
-            d.text((cx, ty), ch, font=title_font, fill=grad_color(i / max(1, len(page_title) - 1)))
-            cx += cw
-        cx += 12
-        draw_star(d, cx + star // 2, ty + 8, star // 2 + 1, c("#FFD45C"))
-        cx += star + gap
-        d.text((cx, ty), family, font=title_font, fill=c("#FFE9A8"))
+        d.text(((win_w - tw) // 2, ty), page_title, font=title_font, fill=c("#404040"))
         x0 = (win_w - cols * cell) // 2
         y0 = wy0 + header - 4
         for row in range(rows):
@@ -1288,7 +1356,7 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
     for slot_index, name in {28: "cheese_helmet", 30: "cheese_chestplate", 32: "cheese_leggings", 34: "cheese_boots"}.items():
         main_icons[slot_index] = sprites[name]
     main_icons[40] = arrow_icon(False)
-    main_page = render_page("TASTY TREATS", "Menu", main_icons, {22: "accent"}, "Main page: click a food for 16, shift-click for 1; arrow = Cooked Dishes")
+    main_page = render_page("Tasty Treats", main_icons, {22: "accent"}, "Main page: click a food for 16, shift-click for 1; arrow = Cooked Dishes")
 
     cooked_positions = [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]
     cooked_ids = [dish_id for dish_id, _name, _seconds in COOKED_DISH_LABELS]
@@ -1298,11 +1366,131 @@ def make_gui_preview(tiles: dict[str, Image.Image], sprites: dict[str, Image.Ima
     cooked_icons[30] = oven_icon
     cooked_icons[32] = pan_item
     cooked_icons[40] = arrow_icon(True)
-    cooked_page = render_page("TASTY TREATS", "Menu", cooked_icons, {28: "accent", 34: "accent"}, "Cooked Dishes page: 14 oven dishes, Oven and Frying Pan; arrow = back")
+    cooked_page = render_page("Tasty Treats", cooked_icons, {28: "accent", 34: "accent"}, "Cooked Dishes page: 14 oven dishes, Oven and Frying Pan; arrow = back")
 
     img = Image.new("RGBA", (total_w, total_h), c("#101F21"))
     img.alpha_composite(main_page, (0, 0))
     img.alpha_composite(cooked_page, (win_w + 20, 0))
+    return img
+
+
+def make_cook_menu_preview(tiles: dict[str, Image.Image], dishes: dict[str, Image.Image], oven_tex: dict[str, Image.Image], pan_item: Image.Image) -> Image.Image:
+    """Mock-up of the 27-slot, furnace-style Oven menu in its cooking and ready states."""
+    scale = 4
+    slot = 16 * scale
+    cell = 18 * scale
+    cols = 9
+    header = 66
+    title_gap = 12
+    inv_gap = 18
+    grid_h = 3 * cell
+    inv_h = 4 * cell + inv_gap
+    win_w = cols * cell + 52
+    win_h = header + grid_h + title_gap + inv_h + 18
+    caption_h = 42
+    total_w = win_w * 2 + 20
+    total_h = win_h + caption_h + 12
+
+    font_dir = Path(__file__).resolve().parent / "fonts"
+    try:
+        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 15)
+        caption_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 26)
+    except OSError:
+        title_font = caption_font = ImageFont.load_default()
+
+    def oven_icon(size: int = 32) -> Image.Image:
+        return oven_item_icon(oven_tex, size)
+
+    def book_icon() -> Image.Image:
+        cv = Canvas(16, 16)
+        OUT, COVER, COVER_L, PAGES, PAGES_D, RIBBON = c("#2A160A"), c("#8A4A1C"), c("#C47A32"), c("#F6EEDC"), c("#C8BCA0"), c("#C83A32")
+        cv.rect(2, 1, 12, 14, OUT)
+        cv.rect(3, 2, 11, 13, COVER)
+        cv.rect(3, 2, 5, 13, COVER_L)
+        cv.rect(6, 3, 11, 12, PAGES)
+        cv.hline(7, 10, 5, PAGES_D)
+        cv.hline(7, 10, 8, PAGES_D)
+        cv.hline(7, 10, 11, PAGES_D)
+        cv.rect(12, 1, 13, 13, OUT)
+        cv.rect(12, 2, 12, 12, COVER)
+        cv.rect(12, 3, 13, 8, RIBBON)
+        return cv.img
+
+    cook_icon = oven_icon(32)
+    book = book_icon()
+
+    def draw_window(flame_tile: str, arrow_tile: str, result_icon: Image.Image | None, caption: str) -> Image.Image:
+        page = Image.new("RGBA", (total_w, total_h), c("#101F21"))
+        d = ImageDraw.Draw(page)
+        for y in range(total_h):
+            tt = y / total_h
+            d.line((0, y, total_w, y), fill=(int(13 + 10 * tt), int(26 + 18 * tt), int(28 + 16 * tt), 255))
+        wx0, wy0 = 8, 8
+        wx1, wy1 = win_w - 9, win_h - 2
+        d.rounded_rectangle((wx0, wy0 + 5, wx1, wy1 + 5), radius=12, fill=(3, 10, 11, 120))
+        d.rounded_rectangle((wx0, wy0, wx1, wy1), radius=12, fill=c("#C6C6C6"), outline=c("#0E0E0E"), width=4)
+        d.line((wx0 + 6, wy0 + 5, wx1 - 6, wy0 + 5), fill=c("#FFFFFF"), width=3)
+        d.line((wx0 + 5, wy0 + 6, wx0 + 5, wy1 - 6), fill=c("#FFFFFF"), width=3)
+        d.line((wx0 + 6, wy1 - 5, wx1 - 6, wy1 - 5), fill=c("#5A5A5A"), width=3)
+        d.line((wx1 - 5, wy0 + 6, wx1 - 5, wy1 - 6), fill=c("#5A5A5A"), width=3)
+        d.text((wx0 + 26, wy0 + 24), "Oven", font=title_font, fill=c("#404040"))
+
+        x0 = (win_w - cols * cell) // 2
+        y0 = header - 4
+
+        def backdrop(sx: int, sy: int) -> None:
+            d.rectangle((sx, sy, sx + cell - 1, sy + cell - 1), fill=c("#8B8B8B"))
+            d.line((sx, sy, sx + cell - 1, sy), fill=c("#373737"), width=scale // 2)
+            d.line((sx, sy, sx, sy + cell - 1), fill=c("#373737"), width=scale // 2)
+            d.line((sx, sy + cell - 2, sx + cell - 1, sy + cell - 2), fill=c("#FFFFFF"), width=scale // 2)
+            d.line((sx + cell - 2, sy, sx + cell - 2, sy + cell - 1), fill=c("#FFFFFF"), width=scale // 2)
+
+        def put(slot_index: int, tile_id: str | None = None, icon: Image.Image | None = None) -> None:
+            sx = x0 + (slot_index % cols) * cell
+            sy = y0 + (slot_index // cols) * cell
+            backdrop(sx, sy)
+            if tile_id is not None:
+                tile_img = tiles[tile_id].resize((slot, slot), Image.Resampling.NEAREST)
+                page.alpha_composite(tile_img, (sx + scale, sy + scale))
+            if icon is not None:
+                icon_img = icon.resize((slot, slot), Image.Resampling.NEAREST)
+                page.alpha_composite(icon_img, (sx + scale, sy + scale))
+
+        for col in range(cols):
+            tile_id = "border_tl" if col == 0 else "border_tr" if col == 8 else "border_t"
+            put(col, tile_id)
+        row1 = {9: "border_l", 10: "bg", 11: "slot", 12: "slot", 13: flame_tile, 14: arrow_tile, 15: "slot", 16: "bg", 17: "border_r"}
+        for index, tile_id in row1.items():
+            put(index, tile_id, result_icon if index == 15 and result_icon is not None else None)
+        row2_tiles = {18: "border_l", 19: "bg", 20: "slot", 21: "slot", 22: None, 23: None, 24: "bg", 25: None, 26: "border_r"}
+        for index, tile_id in row2_tiles.items():
+            icon = None
+            if index == 22:
+                icon = pan_item
+            elif index == 23:
+                icon = cook_icon
+            elif index == 25:
+                icon = book
+            put(index, tile_id, icon)
+
+        # Mock player inventory below the 3-row station, like a vanilla chest screen.
+        d = ImageDraw.Draw(page)
+        iy0 = y0 + grid_h + title_gap
+        for row in range(4):
+            sy = iy0 + row * cell + (inv_gap if row == 3 else 0)
+            for col in range(cols):
+                sx = x0 + col * cell
+                backdrop(sx, sy)
+
+        cb = d.textbbox((0, 0), caption, font=caption_font)
+        d.text(((win_w - (cb[2] - cb[0])) // 2, win_h + 6), caption, font=caption_font, fill=c("#8FB3AD"))
+        return page
+
+    cooking_page = draw_window("flame_2", "arrow_2", None, "Cooking: the flame and arrow tiles fill while the dish cooks")
+    ready_page = draw_window("flame_3", "arrow_4", dishes["breakfast_plate"], "Ready: click the result slot to take the finished dish")
+    img = Image.new("RGBA", (total_w, total_h), c("#101F21"))
+    img.alpha_composite(cooking_page, (0, 0))
+    img.alpha_composite(ready_page, (win_w + 20, 0))
     return img
 
 
@@ -1589,10 +1777,29 @@ def make_preview(sprites: dict[str, Image.Image]) -> Image.Image:
 
 FOOD_IDS = [
     "burger", "orange_juice", "grilled_cheese", "mozzarella_sticks", "block_of_cheese",
-    "fried_egg", "bacon", "cheesy_omelette", "hash_browns", "pancakes", "french_toast", "waffles",
-    "fish_and_chips", "seared_salmon", "roast_chicken", "beef_stew", "veggie_stir_fry", "loaded_fries",
+    "fried_egg", "bacon", "cheesy_omelette", "breakfast_plate", "pancakes", "chorus_crepe", "donut",
+    "fish_and_chips", "seared_salmon", "steak_dinner", "nuggets", "veggie_stir_fry", "loaded_fries",
     "gourmet_meal",
 ]
+
+# Cooked dish id -> SonionCooking 16x16 texture name. The five classic foods keep
+# their own sprites, except Burger which uses the SonionCooking burger texture.
+SONION_DISH_TEXTURES = {
+    "fried_egg": "fried_egg",
+    "bacon": "bacon",
+    "cheesy_omelette": "omelette",
+    "breakfast_plate": "breakfast_plate",
+    "pancakes": "pancakes",
+    "chorus_crepe": "chorus_crepe",
+    "donut": "donut",
+    "fish_and_chips": "fish_and_chips",
+    "seared_salmon": "seared_salmon",
+    "steak_dinner": "steak_dinner",
+    "nuggets": "nuggets",
+    "veggie_stir_fry": "stir_fry",
+    "loaded_fries": "fries",
+    "gourmet_meal": "gourmet_meal",
+}
 
 
 def make_fried_egg() -> Image.Image:
@@ -2184,14 +2391,14 @@ COOKED_DISH_LABELS = [
     ("fried_egg", "Fried Egg", "4s"),
     ("bacon", "Bacon", "5s"),
     ("cheesy_omelette", "Cheesy Omelette", "6s"),
-    ("hash_browns", "Hash Browns", "6s"),
+    ("breakfast_plate", "Breakfast Plate", "6s"),
     ("pancakes", "Pancakes", "6s"),
-    ("french_toast", "French Toast", "5s"),
-    ("waffles", "Waffles", "7s"),
+    ("chorus_crepe", "Chorus Crepe", "5s"),
+    ("donut", "Donut", "7s"),
     ("fish_and_chips", "Fish and Chips", "8s"),
     ("seared_salmon", "Seared Salmon", "7s"),
-    ("roast_chicken", "Roast Chicken", "9s"),
-    ("beef_stew", "Hearty Beef Stew", "9s"),
+    ("steak_dinner", "Steak Dinner", "9s"),
+    ("nuggets", "Chicken Nuggets", "6s"),
     ("veggie_stir_fry", "Veggie Stir-Fry", "7s"),
     ("loaded_fries", "Loaded Fries", "8s"),
     ("gourmet_meal", "Gourmet Meal", "12s"),
@@ -2507,69 +2714,110 @@ def write_food_item_assets() -> None:
     (cookie_dir / "cookie.json").write_text(json.dumps(cookie, indent=2) + "\n", encoding="utf-8")
 
 
+def make_sonion_cookware() -> tuple[dict[str, Image.Image], dict[str, Image.Image]]:
+    """Loads the SonionCooking Oven and Frying Pan 16x16 face textures."""
+    oven = {name: sonion_texture(f"oven_{name}") for name in ("front", "side", "top", "knob", "metal")}
+    pan = {name: sonion_texture(f"pan_{name}") for name in ("metal", "inside", "handle")}
+    return oven, pan
+
+
+def _rewrite_sonion_textures(value):
+    """Moves texture ids in a SonionCooking model into the foodpack block namespace."""
+    if isinstance(value, str):
+        return value.replace("sonioncooking:item/", "foodpack:block/cook/")
+    if isinstance(value, list):
+        return [_rewrite_sonion_textures(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _rewrite_sonion_textures(item) for key, item in value.items()}
+    return value
+
+
 def write_cookware_assets(oven_textures: dict[str, Image.Image], pan_textures: dict[str, Image.Image]) -> None:
-    """Saves cookware textures, the Oven and Pan models, item definitions and the pan icon model."""
+    """Saves the SonionCooking Oven and Pan textures, 3D models and item definitions."""
     root = PACK / "assets" / "foodpack"
     tex_dir = root / "textures" / "block" / "cook"
     block_models_dir = root / "models" / "block" / "cook"
-    item_models_dir = root / "models" / "item"
-    for directory in (tex_dir, block_models_dir, item_models_dir):
+    for directory in (tex_dir, block_models_dir):
         directory.mkdir(parents=True, exist_ok=True)
     for name, img in oven_textures.items():
         img.save(tex_dir / f"oven_{name}.png")
     for name, img in pan_textures.items():
         img.save(tex_dir / f"pan_{name}.png")
-    (block_models_dir / "oven.json").write_text(json.dumps(build_oven_model(), indent=2) + "\n", encoding="utf-8")
-    (block_models_dir / "pan.json").write_text(json.dumps(build_pan_model(), indent=2) + "\n", encoding="utf-8")
+    for name in ("oven", "pan"):
+        model = json.loads((SONION_MODEL_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        (block_models_dir / f"{name}.json").write_text(
+            json.dumps(_rewrite_sonion_textures(model), indent=2) + "\n",
+            encoding="utf-8",
+        )
     # Item model ids used by the item_model component of the cookware items and displays.
     definitions = {
         "cook/oven": "foodpack:block/cook/oven",
         "cook/pan": "foodpack:block/cook/pan",
-        "item/pan": "foodpack:item/pan",
     }
     for rel, model in definitions.items():
         path = root / "items" / f"{rel}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"model": {"type": "minecraft:model", "model": model}}, indent=2) + "\n", encoding="utf-8")
-    # Inventory icon model for the Frying Pan item (texture: textures/item/pan.png).
-    pan_model = {"parent": "minecraft:item/generated", "textures": {"layer0": "foodpack:item/pan"}}
-    (item_models_dir / "pan.json").write_text(json.dumps(pan_model, indent=2) + "\n", encoding="utf-8")
+
+
+def oven_item_icon(oven_tex: dict[str, Image.Image], size: int = 32) -> Image.Image:
+    """Small isometric Oven icon for the README mock-ups."""
+    icon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    s = int(size * 0.5)
+    x = int(size * 0.125)
+    y = int(size * 0.86)
+    dx, dy = 0.5 * s, -0.42 * s
+    front = oven_tex["front"].resize((s, s), Image.Resampling.NEAREST)
+    top = oven_tex["top"].resize((s, s), Image.Resampling.NEAREST)
+    side = oven_tex["side"].resize((s, s), Image.Resampling.NEAREST)
+    draw_texture_quad(icon, front, (x, y - s), (x + s, y - s), (x, y))
+    draw_texture_quad(icon, top, (x + dx, y - s + dy), (x + s + dx, y - s + dy), (x, y - s))
+    draw_texture_quad(icon, side, (x + s, y - s), (x + s + dx, y - s + dy), (x + s, y), 0.72)
+    return icon
 
 
 def make_pan_top_view() -> Image.Image:
-    """Top-down view of the pan used only in the cooking mock-up."""
-    cv = Canvas()
-    OUT = c("#0E0C12")
-    DARK = c("#2C2838")
-    BASE = c("#3A3548")
-    LIGHT = c("#9A92B8")
-    RIM = c("#514B66")
-    RIM_L = c("#8A82A6")
-    WOOD_D = c("#3A2316")
-    WOOD = c("#6B4529")
-    WOOD_L = c("#9A6A40")
-    WOOD_HI = c("#C99660")
-    BRASS = c("#D99A2E")
-    BRASS_L = c("#FFD75E")
-    # Handle points east.
-    cv.rect(23, 14, 31, 17, WOOD_D)
-    cv.rect(23, 14, 30, 16, WOOD)
-    cv.hline(24, 29, 14, WOOD_L)
-    cv.hline(26, 29, 15, WOOD_HI)
-    cv.rect(22, 13, 23, 18, BRASS)
-    cv.p(22, 13, BRASS_L)
-    cv.ellipse(0, 3, 27, 28, OUT)
-    cv.ellipse(1, 4, 26, 27, RIM)
-    cv.ellipse(2, 5, 25, 26, DARK)
-    cv.ellipse(3, 6, 24, 25, RIM_L)
-    cv.ellipse(4, 7, 23, 24, RIM)
-    cv.ellipse(5, 8, 22, 23, BASE)
-    cv.ellipse(6, 9, 21, 22, DARK)
-    cv.ellipse(8, 10, 19, 20, c("#23202C"))
-    cv.p(7, 10, LIGHT)
-    cv.p(8, 9, LIGHT)
-    cv.p(9, 9, RIM_L)
-    return cv.img
+    """Top-down view of the SonionCooking pan, used only in the README mock-ups."""
+    size = 32
+    view = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    px = view.load()
+    metal = sonion_texture("pan_metal")
+    inside = sonion_texture("pan_inside")
+    handle = sonion_texture("pan_handle")
+
+    def sample(tex: Image.Image, x: int, y: int, scale: float = 1.0) -> Color:
+        tx = max(0, min(15, int(x * 16 / size)))
+        ty = max(0, min(15, int(y * 16 / size)))
+        r, g, b, _a = tex.getpixel((tx, ty))
+        return (min(255, int(r * scale)), min(255, int(g * scale)), min(255, int(b * scale)), 255)
+
+    # Circular pan body: dark outline, dark metal rim, lighter wall and inner floor.
+    for y in range(size):
+        for x in range(size):
+            d = ((x - 14.0) / 14.0) ** 2 + ((y - 16.0) / 13.5) ** 2
+            if d > 1.0:
+                continue
+            if d > 0.83:
+                px[x, y] = sample(metal, x, y, 0.5)
+            elif d > 0.58:
+                px[x, y] = sample(metal, x, y, 1.0)
+            elif d > 0.40:
+                px[x, y] = sample(inside, x, y, 1.0)
+            else:
+                px[x, y] = sample(inside, x, y, 1.12)
+
+    # Wooden handle pointing east, drawn over the pan rim so it stays visible.
+    hx0, hy0, hx1, hy1 = 22, 12, 31, 21
+    for y in range(hy0, hy1 + 1):
+        for x in range(hx0, hx1 + 1):
+            if y in (hy0, hy1) or x == hx1:
+                px[x, y] = c("#2A1A0E")
+            elif x < 25:
+                px[x, y] = (58, 58, 68, 255) if y in (hy0 + 1, hy1 - 1) else (90, 90, 102, 255)
+            else:
+                r, g, b, _a = handle.getpixel((max(0, min(15, x - 21)), max(0, min(15, y - 12))))
+                px[x, y] = (r, g, b, 255)
+    return view
 
 
 def draw_texture_quad(dest: Image.Image, tex: Image.Image, p0, p1, p3, shade: float = 1.0) -> None:
@@ -2659,7 +2907,7 @@ def make_cooking_preview(dishes: dict[str, Image.Image], pan_item: Image.Image, 
     draw_texture_quad(scene, make_pan_top_view().resize((160, 160), Image.Resampling.NEAREST), p0, p1, p3)
     img.alpha_composite(scene, (34, 96))
     d.text((52, 570), "Placed oven with pan on top (hitbox 0.9 x 1.0)", font=text_font, fill=c("#B9D6CF"))
-    d.text((52, 594), "Oven, cooktop, pan and handle are custom models.", font=text_font, fill=c("#8FB3AC"))
+    d.text((52, 594), "Models: SonionCooking oven and pan.", font=text_font, fill=c("#8FB3AC"))
     icon = Image.new("RGBA", (380, 64), (0, 0, 0, 0))
     S2 = 40
     ox2, oy2 = 10, 54
@@ -2680,7 +2928,7 @@ def make_cooking_preview(dishes: dict[str, Image.Image], pan_item: Image.Image, 
     # ---- right panel: the 14 oven dishes ----
     d.rounded_rectangle((458, 92, 966, 676), radius=12, fill=c("#122425"), outline=c("#3C6A62"), width=2)
     rp = ImageDraw.Draw(img)
-    rp.text((476, 98), "14 NEW OVEN DISHES", font=label_font, fill=c("#FFD66B"))
+    rp.text((476, 98), "14 SONION OVEN DISHES", font=label_font, fill=c("#FFD66B"))
     for i, (dish_id, _name, _seconds) in enumerate(COOKED_DISH_LABELS):
         col = i % 7
         row = i // 7
@@ -4866,102 +5114,92 @@ def _mock_head(seed: int) -> Image.Image:
     return img
 
 
-def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image) -> Image.Image:
-    W, H = 300, 207
-    scene = _mock_scene(W, H, horizon=150)
+def make_sonion_tablist_preview(logo: Image.Image, icons: Image.Image, badges: dict[str, tuple[str, str, int, Image.Image]]) -> Image.Image:
+    W, H = 330, 244
+    scene = _mock_scene(W, H, horizon=180)
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    od.rounded_rectangle((10, 6, 289, 200), radius=6, fill=(12, 8, 26, 168), outline=c("#4A3272"), width=1)
+    od.rounded_rectangle((10, 6, W - 11, H - 7), radius=6, fill=(12, 8, 26, 168), outline=c("#4A3272"), width=1)
     scene = Image.alpha_composite(scene, overlay)
     cx = W // 2
     font = _mock_font(13)
-    dark = c("#5A4A7A")
-    orange = c("#FF9A62")
     welcome_end = c("#FF9A3D")
 
     # Header: divider, logo, welcome line, online/staff line, divider.
-    _mock_grad_bar(scene, cx, 13, 192, 2)
-    scene.alpha_composite(logo, (cx - 64, 19))
-    _mock_seg_line(scene, icons, cx, 51, [
+    _mock_grad_bar(scene, cx, 12, 192, 2)
+    scene.alpha_composite(logo, (cx - 64, 18))
+    _mock_seg_line(scene, icons, cx, 49, [
         ("text", "Welcome back, ", UI_WHITE, False, None),
         ("text", "lolzbacon", None, True, (UI_GOLD, welcome_end)),
         ("text", "!", UI_WHITE, False, None),
     ], font)
-    _mock_seg_line(scene, icons, cx, 64, [
+    _mock_seg_line(scene, icons, cx, 61, [
         ("icon", 4), ("gap", 4),
-        ("text", "Players online: ", UI_LAV, False, None), ("text", "5", UI_CYAN, True, None),
+        ("text", "Players online: ", UI_LAV, False, None), ("text", "6", UI_CYAN, True, None),
         ("gap", 14),
         ("icon", 5), ("gap", 4),
-        ("text", "Staff online: ", UI_LAV, False, None), ("text", "5", orange, True, None),
+        ("text", "Staff online: ", UI_LAV, False, None), ("text", "5", c("#FF9A62"), True, None),
     ], font)
-    _mock_grad_bar(scene, cx, 77, 192, 2)
+    _mock_grad_bar(scene, cx, 74, 192, 2)
 
-    # Player list: 1 column of 6 players, like a small server tab list.
-    # The bracketed strings are sample LuckPerms rank prefixes (%luckperms-prefix%);
-    # the real prefix text and colors come from LuckPerms. lolzbacon is the
-    # viewer, so the row ping matches the footer (24ms).
+    # Player list: 6 rows, each with the ranks:ui badge glyph and the player name.
     players = (
-        (0, "[Owner]", UI_GOLD, "lolzbacon", "24ms"),
-        (1, "[Admin]", UI_PINK, "KasaiSora", "27ms"),
-        (2, "[Mod]", UI_CYAN, "EmberFox", "31ms"),
-        (3, "[Helper]", UI_GREEN, "PixelPine", "42ms"),
-        (4, "[VIP]", UI_LAV, "MoonBun", "57ms"),
-        (5, "[Member]", UI_MUTED, "SkyLark", "68ms"),
+        (0, "owner", "lolzbacon", "24ms"),
+        (1, "media", "33undee", "27ms"),
+        (2, "manager", "KasaiSora", "31ms"),
+        (3, "head_admin", "EmberFox", "42ms"),
+        (4, "helper", "PixelPine", "57ms"),
+        (5, "default", "SkyLark", "68ms"),
     )
-    arrow = "»"
-    arrow_w = int(round(font.getlength(arrow)))
     rows = []
-    for seed, prefix, prefix_col, name, ping in players:
-        pw = int(round(font.getlength(prefix)))
+    for seed, group, name, ping in players:
+        badge = badges[group][3]
         nw = int(round(font.getlength(name)))
         ping_w = int(round(font.getlength(ping)))
-        left_w = 8 + 3 + ICON_CELL_W + 3 + pw + 3 + arrow_w + 3 + nw
-        rows.append((seed, prefix, prefix_col, name, ping, left_w, ping_w))
-    col_w = max(r[5] for r in rows) + 10 + max(r[6] for r in rows)
+        left_w = 8 + 3 + badge.width + 5 + nw
+        rows.append((seed, group, name, ping, left_w, ping_w))
+    col_w = max(r[4] for r in rows) + 12 + max(r[5] for r in rows)
     col_x = cx - col_w // 2
-    y = 85
-    for seed, prefix, prefix_col, name, ping, _left_w, ping_w in rows:
-        scene.alpha_composite(_mock_head(seed), (col_x, y))
+    y = 84
+    for seed, group, name, ping, _left_w, ping_w in rows:
+        badge = badges[group][3]
+        scene.alpha_composite(_mock_head(seed), (col_x, y + 1))
         x = col_x + 11
-        scene.alpha_composite(_mock_icon(icons, 10), (x, y))
-        x += ICON_CELL_W + 3
-        _mock_text(scene, x, y, prefix, font, color=prefix_col)
-        x += int(round(font.getlength(prefix))) + 3
-        _mock_text(scene, x, y, arrow, font, color=dark)
-        x += arrow_w + 3
+        scene.alpha_composite(badge, (x, y - 3))
+        x += badge.width + 5
         _mock_text(scene, x, y, name, font, color=UI_WHITE)
         px = col_x + col_w - ping_w
         _mock_text(scene, px, y, ping, font, color=UI_CYAN)
         _mock_text(scene, px + 1, y, ping, font, color=UI_CYAN, shadow=False)
-        y += 11
+        y += 15
 
     # Footer: divider, balance + ping, world + time, memory, divider.
-    _mock_grad_bar(scene, cx, 155, 192, 2)
-    _mock_seg_line(scene, icons, cx, 161, [
+    _mock_grad_bar(scene, cx, 182, 192, 2)
+    _mock_seg_line(scene, icons, cx, 188, [
         ("icon", 3), ("gap", 4),
         ("text", "Balance: ", UI_LAV, False, None), ("text", "$12,345", UI_GREEN, True, None),
         ("gap", 14),
         ("icon", 7), ("gap", 4),
         ("text", "Ping: ", UI_LAV, False, None), ("text", "24ms", UI_CYAN, True, None),
     ], font)
-    _mock_seg_line(scene, icons, cx, 173, [
+    _mock_seg_line(scene, icons, cx, 199, [
         ("icon", 6), ("gap", 4),
         ("text", "World: ", UI_LAV, False, None), ("text", "world", UI_LAV, True, None),
         ("gap", 14),
         ("icon", 9), ("gap", 4),
         ("text", "14:32", UI_MUTED, False, None),
     ], font)
-    _mock_seg_line(scene, icons, cx, 185, [
+    _mock_seg_line(scene, icons, cx, 210, [
         ("text", "Memory: ", UI_MUTED, False, None),
         ("text", "412", UI_LAV, False, None),
-        ("text", "/", dark, False, None),
+        ("text", "/", c("#5A4A7A"), False, None),
         ("text", "1024 MB", UI_LAV, False, None),
     ], font)
-    _mock_grad_bar(scene, cx, 196, 192, 2)
+    _mock_grad_bar(scene, cx, 222, 192, 2)
     return _mock_finalize(
         scene,
         "SONION MC TAB LIST",
-        "Mock-up: TAB header, player names with rank prefixes and ping values, footer.",
+        "Mock-up: TAB header, rank badge glyphs + player names + ping values, footer.",
         "config.yml + groups.yml",
     )
 
@@ -5085,11 +5323,254 @@ def make_sonion_inventory_preview(sprites: dict[str, Image.Image], inv: dict[str
     )
 
 
+# ---------------------------------------------------------------------------
+# Rank badges: ranks:ui bitmap font (12 rank pills for TAB and LuckPerms)
+# ---------------------------------------------------------------------------
+RANKS_NS = PACK / "assets" / "ranks"
+RANKS_FONT_TEX = RANKS_NS / "textures" / "font"
+RANKS_FONT_DIR = RANKS_NS / "font"
+RANK_BADGE_H = 14
+RANK_BADGE_ASCENT = 10
+
+# (TAB/LuckPerms group id, badge text, base colour, code point, texture name)
+RANK_BADGES: list[tuple[str, str, str, int, str]] = [
+    ("media", "MEDIA", "#E8307F", 0xE100, "media"),
+    ("manager", "MANAGER", "#7A3FD1", 0xE101, "manager"),
+    ("owner", "OWNER", "#C62828", 0xE102, "owner"),
+    ("co_owner", "CO-OWNER", "#E06A1F", 0xE103, "co_owner"),
+    ("developer", "DEVELOPER", "#2F8FE8", 0xE104, "developer"),
+    ("head_developer", "HEAD DEVELOPER", "#1D4FB8", 0xE105, "head_developer"),
+    ("head_admin", "HEAD ADMIN", "#9B2FD6", 0xE106, "head_admin"),
+    ("admin", "ADMIN", "#C2388F", 0xE107, "admin"),
+    ("helper", "HELPER", "#17A398", 0xE108, "helper"),
+    ("head_builder", "HEAD BUILDER", "#1E7A46", 0xE109, "head_builder"),
+    ("builder", "BUILDER", "#43A047", 0xE10A, "builder"),
+    ("default", "MEMBER", "#80848C", 0xE10B, "member"),
+]
+
+# 5x7 pixel font for the badge labels. Every label uses only A-Z, space and '-'.
+RANK_FONT_5X7: dict[str, list[str]] = {
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+    "C": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+    "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+    "G": ["01111", "10000", "10000", "10111", "10001", "10001", "01111"],
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+    "J": ["00111", "00010", "00010", "00010", "10010", "10010", "01100"],
+    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    "M": ["10001", "11011", "10101", "10001", "10001", "10001", "10001"],
+    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+    "Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
+    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+    "W": ["10001", "10001", "10001", "10001", "10101", "11011", "10001"],
+    "X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+    "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+    " ": ["00000", "00000", "00000", "00000", "00000", "00000", "00000"],
+}
+
+
+def rank_text_width(text: str) -> int:
+    """Pixel width of 5x7 badge text with a 1 px gap between characters."""
+    return len(text) * 6 - 1
+
+
+def make_rank_badge(text: str, hex_code: str) -> Image.Image:
+    """Draws one rounded, beveled rank pill with white 5x7 text and a drop shadow."""
+    base = c(hex_code)
+    white = c("#FFFFFF")
+    dark = c("#120E18")
+    outline = ui_mix(base, dark, 0.72)
+    highlight = ui_mix(base, white, 0.34)
+    shade = ui_mix(base, dark, 0.28)
+    left_edge = ui_mix(base, white, 0.16)
+    right_edge = ui_mix(base, dark, 0.16)
+    text_shadow = ui_mix(base, c("#08060C"), 0.70)
+    w = rank_text_width(text) + 12
+    h = RANK_BADGE_H
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    px = img.load()
+
+    def put(x: int, y: int, color: Color) -> None:
+        if 0 <= x < w and 0 <= y < h:
+            px[x, y] = color
+
+    # Rounded pixel capsule: 1 px outline, corners cut one step on each side.
+    for y in range(h):
+        for x in range(w):
+            if y in (0, h - 1):
+                if 2 <= x <= w - 3:
+                    put(x, y, outline)
+                continue
+            if y in (1, h - 2):
+                if x in (1, w - 2):
+                    put(x, y, outline)
+                elif 2 <= x <= w - 3:
+                    put(x, y, highlight if y == 1 else shade)
+                continue
+            if x in (0, w - 1):
+                put(x, y, outline)
+            elif x == 1:
+                put(x, y, left_edge)
+            elif x == w - 2:
+                put(x, y, right_edge)
+            else:
+                put(x, y, base)
+
+    # 5x7 text, centered vertically (rows 4..10 in the 14 px pill).
+    x0, y0 = 6, 4
+    cursor = x0
+    for ch in text:
+        glyph = RANK_FONT_5X7[ch]
+        for gy, row in enumerate(glyph):
+            for gx, bit in enumerate(row):
+                if bit == "1":
+                    put(cursor + gx + 1, y0 + gy + 1, text_shadow)
+        cursor += 6
+    cursor = x0
+    for ch in text:
+        glyph = RANK_FONT_5X7[ch]
+        for gy, row in enumerate(glyph):
+            for gx, bit in enumerate(row):
+                if bit == "1":
+                    put(cursor + gx, y0 + gy, white)
+        cursor += 6
+    return img
+
+
+def write_rank_font_assets() -> dict[str, tuple[str, str, int, Image.Image]]:
+    """Writes the 12 badge PNGs and ranks:ui font; returns id -> (text, hex, cp, image)."""
+    RANKS_FONT_TEX.mkdir(parents=True, exist_ok=True)
+    RANKS_FONT_DIR.mkdir(parents=True, exist_ok=True)
+    badges: dict[str, tuple[str, str, int, Image.Image]] = {}
+    providers = []
+    seen_cps: set[int] = set()
+    for group, label, hex_code, cp, tex_name in RANK_BADGES:
+        assert all(ch in RANK_FONT_5X7 for ch in label), f"unsupported badge character in {label!r}"
+        assert cp not in seen_cps and 0xE000 <= cp <= 0xF8FF, f"bad code point U+{cp:04X}"
+        seen_cps.add(cp)
+        image = make_rank_badge(label, hex_code)
+        assert image.height == RANK_BADGE_H and 0 < RANK_BADGE_ASCENT <= image.height
+        image.save(RANKS_FONT_TEX / f"{tex_name}.png")
+        badges[group] = (label, hex_code, cp, image)
+        providers.append({
+            "type": "bitmap",
+            "file": f"ranks:font/{tex_name}.png",
+            "ascent": RANK_BADGE_ASCENT,
+            "height": RANK_BADGE_H,
+            "chars": [chr(cp)],
+        })
+    font = {"providers": providers}
+    (RANKS_FONT_DIR / "ui.json").write_text(json.dumps(font, indent=2) + "\n", encoding="utf-8")
+    return badges
+
+
+def make_rank_badge_preview(badges: dict[str, tuple[str, str, int, Image.Image]]) -> Image.Image:
+    """README mock-up: all 12 badges, a nametag row and a tab list row."""
+    W, H = 1120, 800
+    img = Image.new("RGBA", (W, H), c("#0F1720"))
+    d = ImageDraw.Draw(img)
+    for y in range(H):
+        t = y / H
+        d.line((0, y, W, y), fill=(int(12 + 8 * t), int(22 + 10 * t), int(30 + 12 * t), 255))
+    font_dir = Path(__file__).resolve().parent / "fonts"
+    try:
+        title_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 22)
+        head_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 12)
+        name_font = ImageFont.truetype(str(font_dir / "PressStart2P-Regular.ttf"), 11)
+        text_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 26)
+        small_font = ImageFont.truetype(str(font_dir / "VT323-Regular.ttf"), 19)
+    except OSError:
+        title_font = head_font = name_font = text_font = small_font = ImageFont.load_default()
+
+    d.text((34, 24), "RANK BADGES", font=title_font, fill=c("#FFD66B"))
+    d.text((36, 62), "One resource pack, twelve rank pills for TAB and LuckPerms - font ranks:ui", font=text_font, fill=c("#B9D6CF"))
+    badge_text = "12 RANKS - 1 PACK"
+    bb = d.textbbox((0, 0), badge_text, font=head_font)
+    bw_text = bb[2] - bb[0]
+    d.rounded_rectangle((1088 - bw_text - 32, 26, 1088, 62), radius=8, fill=c("#172A30"), outline=c("#3C6A62"), width=2)
+    d.text((1088 - bw_text - 16, 36), badge_text, font=head_font, fill=c("#EAF4F1"))
+
+    # --- Left: all 12 badges at 2x with rank ids, code points and colours ---
+    d.rounded_rectangle((28, 104, 704, 768), radius=14, fill=c("#111E26"), outline=c("#3C6A62"), width=2)
+    d.text((48, 118), "ALL BADGES - 2x", font=head_font, fill=c("#FFD66B"))
+    for i, (group, _label, hex_code, cp, tex_name) in enumerate(RANK_BADGES):
+        x, y = 52, 154 + i * 50
+        badge = badges[group][3]
+        img.alpha_composite(badge.resize((badge.width * 2, badge.height * 2), Image.Resampling.NEAREST), (x, y))
+        d.text((284, y - 4), group, font=text_font, fill=c("#EAF4F1"))
+        d.text((284, y + 19), f"{tex_name.upper()}  U+{cp:04X}  {hex_code}", font=small_font, fill=c("#8FB3AC"))
+
+    # --- Right top: nametag look (badge + name on a dark translucent plate) ---
+    d.rounded_rectangle((720, 104, 1092, 452), radius=14, fill=c("#111E26"), outline=c("#3C6A62"), width=2)
+    d.text((740, 118), "NAMETAG LOOK - 2x", font=head_font, fill=c("#FFD66B"))
+    sx0, sy0, sx1, sy1 = 740, 152, 1072, 424
+    for y in range(sy0, sy1 + 1):
+        if y < 328:
+            t = (y - sy0) / (328 - sy0)
+            col = (int(72 + 34 * t), int(134 + 36 * t), int(190 + 20 * t), 255)
+        elif y < 392:
+            col = c("#2E6E4B") if (y - 328) % 12 < 8 else c("#3D8459")
+        else:
+            col = c("#3A2A2C") if (y - 392) % 10 < 6 else c("#4A3436")
+        d.line((sx0, y, sx1, y), fill=col)
+    d.rectangle((sx0, sy0, sx1, sy1), outline=c("#294A44"), width=2)
+    samples = [("media", "33undee", 174), ("owner", "Steve", 246), ("default", "Jamie", 318)]
+    plates = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(plates)
+    placed = []
+    for group, player, y in samples:
+        badge = badges[group][3]
+        bw, bh = badge.width * 2, badge.height * 2
+        text_w = int(round(name_font.getlength(player)))
+        plate_w = bw + 10 + text_w + 16
+        x0 = 754
+        if x0 + plate_w > sx1 - 6:
+            x0 = sx1 - 6 - plate_w
+        pd.rectangle((x0, y - 4, x0 + plate_w, y + bh + 4), fill=(0, 0, 0, 105))
+        placed.append((group, player, y, x0, bw, bh))
+    img.alpha_composite(plates)
+    for group, player, y, x0, bw, bh in placed:
+        badge = badges[group][3]
+        img.alpha_composite(badge.resize((bw, bh), Image.Resampling.NEAREST), (x0 + 6, y))
+        nx = x0 + 6 + bw + 10
+        d.text((nx + 1, y + 10), player, font=name_font, fill=c("#111111"))
+        d.text((nx, y + 9), player, font=name_font, fill=c("#FFFFFF"))
+    d.text((740, 428), "Badge + space + name, in tab and nametag.", font=small_font, fill=c("#8FB3AC"))
+
+    # --- Right bottom: tab list look ---
+    d.rounded_rectangle((720, 468, 1092, 768), radius=14, fill=c("#111E26"), outline=c("#3C6A62"), width=2)
+    d.text((740, 482), "TAB LIST LOOK - 2x", font=head_font, fill=c("#FFD66B"))
+    rows = [("media", "33undee", "21 ms"), ("helper", "Alex", "34 ms"), ("builder", "Jamie", "48 ms"), ("default", "DOH_OF_EVIL", "67 ms")]
+    for i, (group, player, ping) in enumerate(rows):
+        y = 516 + i * 58
+        if i % 2 == 0:
+            d.rectangle((738, y - 4, 1074, y + 32), fill=c("#16282F"))
+        badge = badges[group][3]
+        img.alpha_composite(badge.resize((badge.width * 2, badge.height * 2), Image.Resampling.NEAREST), (750, y))
+        nx = 750 + badge.width * 2 + 12
+        d.text((nx, y + 3), player, font=text_font, fill=c("#FFFFFF"))
+        pw = int(round(small_font.getlength(ping)))
+        d.text((1068 - pw, y + 8), ping, font=small_font, fill=c("#6FE7FF"))
+    return img
+
+
 def main() -> None:
     ITEM_DIR.mkdir(parents=True, exist_ok=True)
     DOCS.mkdir(parents=True, exist_ok=True)
     sprites = {
-        "burger": make_burger(),
+        "burger": sonion_texture("burger"),
         "orange_juice": make_orange_juice(),
         "grilled_cheese": make_grilled_cheese(),
         "mozzarella_sticks": make_mozzarella_sticks(),
@@ -5101,28 +5582,12 @@ def main() -> None:
     }
     for name, sprite in sprites.items():
         sprite.save(ITEM_DIR / f"{name}.png")
-    dishes = {
-        "fried_egg": make_fried_egg(),
-        "bacon": make_bacon(),
-        "cheesy_omelette": make_cheesy_omelette(),
-        "hash_browns": make_hash_browns(),
-        "pancakes": make_pancakes(),
-        "french_toast": make_french_toast(),
-        "waffles": make_waffles(),
-        "fish_and_chips": make_fish_and_chips(),
-        "seared_salmon": make_seared_salmon(),
-        "roast_chicken": make_roast_chicken(),
-        "beef_stew": make_beef_stew(),
-        "veggie_stir_fry": make_veggie_stir_fry(),
-        "loaded_fries": make_loaded_fries(),
-        "gourmet_meal": make_gourmet_meal(),
-    }
+    dishes = {dish_id: sonion_texture(source) for dish_id, source in SONION_DISH_TEXTURES.items()}
     for name, sprite in dishes.items():
         sprite.save(ITEM_DIR / f"{name}.png")
-    pan_item = make_pan_item()
-    pan_item.save(ITEM_DIR / "pan.png")
+    pan_item = make_pan_top_view()
     write_food_item_assets()
-    oven_textures, pan_textures = make_cookware_textures()
+    oven_textures, pan_textures = make_sonion_cookware()
     write_cookware_assets(oven_textures, pan_textures)
     humanoid, leggings = make_cheese_worn_textures()
     EQUIP_DIR = PACK / "assets" / "foodpack" / "textures" / "entity" / "equipment"
@@ -5140,16 +5605,19 @@ def main() -> None:
     preview.save(DOCS / "preview.png")
     gui_preview = make_gui_preview(tiles, sprites, dishes, pan_item, oven_textures)
     gui_preview.save(DOCS / "gui_preview.png")
+    make_cook_menu_preview(tiles, dishes, oven_textures, pan_item).save(DOCS / "cook_menu_preview.png")
     logo, divider, icons, sidebar_bg = write_sonion_font_assets()
     hud = make_sonion_hud_textures()
     inv = make_sonion_inventory_textures()
     make_sonion_scoreboard_preview(logo, divider, icons, sidebar_bg).save(DOCS / "sonion_scoreboard_preview.png")
     make_sonion_hotbar_preview(sprites, hud).save(DOCS / "sonion_hotbar_preview.png")
     make_sonion_crosshair_preview(hud).save(DOCS / "sonion_crosshair_preview.png")
-    make_sonion_tablist_preview(logo, icons).save(DOCS / "sonion_tablist_preview.png")
+    rank_badges = write_rank_font_assets()
+    make_sonion_tablist_preview(logo, icons, rank_badges).save(DOCS / "sonion_tablist_preview.png")
     make_sonion_inventory_preview(sprites, inv).save(DOCS / "sonion_inventory_preview.png")
     make_cooking_preview(dishes, pan_item, oven_textures).save(DOCS / "cooking_preview.png")
-    print("Wrote textures, 14 cooked dish sprites, pan icon, cookware textures and models, food item assets, worn armor layers, equipment asset, menu tiles, placed cheese models, pack icon, previews, cooking mock-up, Sonion font glyphs, HUD sprites, inventory GUIs and Sonion mock-ups.")
+    make_rank_badge_preview(rank_badges).save(DOCS / "rank_badges_preview.png")
+    print("Wrote textures, 14 cooked dish sprites, SonionCooking cookware models and textures, food item assets, worn armor layers, equipment asset, vanilla-style menu tiles, placed cheese models, pack icon, previews, cooking menu mock-up, Sonion font glyphs, HUD sprites, inventory GUIs, Sonion mock-ups, 12 rank badges (ranks:ui font) and rank badge mock-up.")
 
 
 if __name__ == "__main__":

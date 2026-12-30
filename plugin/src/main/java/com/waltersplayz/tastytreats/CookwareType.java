@@ -35,7 +35,7 @@ public enum CookwareType {
         "pan",
         "Frying Pan",
         TextColor.color(0xD8DCE4),
-        "foodpack:item/pan",
+        "foodpack:cook/pan",
         "A heavy frying pan that sits on top of the Oven.",
         List.of(
             "Right-click a placed Oven while holding the pan to set it on top.",

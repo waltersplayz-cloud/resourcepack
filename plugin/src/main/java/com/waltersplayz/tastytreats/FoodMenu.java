@@ -9,7 +9,6 @@ import java.util.Objects;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -22,8 +21,8 @@ import org.bukkit.inventory.ItemStack;
  * Builds the custom 54-slot chest menu that {@code /customfoods} opens.
  *
  * <p>The frame and background are drawn with paper items that use the resource
- * pack's {@code foodpack:menu/*} item models, so the chest looks like a cheese
- * board with a gold rind. There are two pages:</p>
+ * pack's vanilla-gray {@code foodpack:menu/*} item models, so the chest has a
+ * classic container look. There are two pages:</p>
  * <ul>
  *   <li><b>Main page:</b> the five classic foods in the top row, the four
  *       Cheese Armor pieces in the row below, and an arrow button to the
@@ -60,9 +59,8 @@ public final class FoodMenu implements InventoryHolder {
     public static final int ACCENT_C = 34;
 
     private static final String MODEL_NAMESPACE = "foodpack";
-    private static final Component TITLE = MiniMessage.miniMessage().deserialize(
-        "<gradient:#FFE66D:#FFB52E:#FF8A1F><bold>★ TASTY TREATS ★</bold></gradient> <dark_gray>|</dark_gray> <#FFE9A8>Menu"
-    );
+    private static final Component TITLE = Component.text("Tasty Treats", NamedTextColor.DARK_GRAY)
+        .decoration(TextDecoration.ITALIC, false);
 
     private final FoodService foodService;
     private final ArmorService armorService;
@@ -94,7 +92,7 @@ public final class FoodMenu implements InventoryHolder {
         player.playSound(player.getLocation(), "block.chest.open", 0.6F, 1.2F);
     }
 
-    /** The coloured menu title. */
+    /** The plain dark-gray menu title, shown like a vanilla container title. */
     public static Component title() {
         return TITLE;
     }

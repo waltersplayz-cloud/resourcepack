@@ -1,8 +1,9 @@
 # Sonion MC TAB config - neon purple/pink design.
 # Drop this file in plugins/TAB/config.yml (TAB reload/restart after).
-# ALSO copy tab/groups.yml to plugins/TAB/groups.yml: the tab list names (star +
-# LuckPerms rank prefix + player) come from groups.yml, not from this file.
-# The <font:sonion:ui> glyphs (logo, icons, divider, sidebar panel and spaces) need the Tasty Treats resource pack.
+# ALSO copy tab/groups.yml to plugins/TAB/groups.yml: the tab list names and
+# nametags (rank badge + player) come from groups.yml, not from this file.
+# The <font:sonion:ui> and <font:ranks:ui> glyphs (logo, icons, divider, sidebar
+# panel, spaces and the 12 rank badges) need the Tasty Treats resource pack.
 # Same keys and config-version as your original config, plus one removal: the ignored
 # tablist-name-formatting.format key was dropped (tab list names come from groups.yml).
 
@@ -38,7 +39,8 @@ header-footer:
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Tablist-name-formatting
 # Tab list names are set in plugins/TAB/groups.yml (tabprefix, customtabname,
-# tabsuffix). Copy tab/groups.yml from this repository to plugins/TAB/groups.yml.
+# tabsuffix). Copy tab/groups.yml from this repository to plugins/TAB/groups.yml:
+# it gives every rank its badge from the ranks:ui font, then the player name.
 # There is no name format key in this section on TAB 6.2 or 6.3.
 tablist-name-formatting:
   enabled: true
@@ -50,7 +52,7 @@ scoreboard-teams:
   enable-collision: true
   invisible-nametags: false
   sorting-types:
-    - "GROUPS:owner,admin,mod,helper,builder,vip,default"
+    - "GROUPS:media,manager,owner,co_owner,developer,head_developer,head_admin,admin,helper,head_builder,builder,default"
     - "PLACEHOLDER_A_TO_Z:%player%"
   case-sensitive-sorting: true
   can-see-friendly-invisibles: false
@@ -217,13 +219,24 @@ placeholder-refresh-intervals:
   "%vault_prefix%": 1000
   "%rel_factionsuuid_relation_color%": 1000
 
+# false = TAB takes each player's TAB group from the permission plugin
+# (LuckPerms primary group). Keep this false when using the LuckPerms groups.
 assign-groups-by-permissions: false
 
+# Only used when assign-groups-by-permissions is true: the highest group in
+# this list that a player has permission for becomes their TAB group.
 primary-group-finding-list:
-  - Owner
-  - Admin
-  - Mod
-  - Helper
+  - media
+  - manager
+  - owner
+  - co_owner
+  - developer
+  - head_developer
+  - head_admin
+  - admin
+  - helper
+  - head_builder
+  - builder
   - default
 
 permission-refresh-interval: 1000

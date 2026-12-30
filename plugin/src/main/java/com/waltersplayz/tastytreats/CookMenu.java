@@ -5,7 +5,6 @@ import java.util.Objects;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Interaction;
@@ -15,31 +14,33 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * The 54-slot cooking menu that opens when a player right-clicks an Oven with
- * a Frying Pan on top.
+ * The 27-slot, furnace-shaped cooking menu that opens when a player
+ * right-clicks an Oven with a Frying Pan on top.
  *
- * <p>The frame uses the same {@code foodpack:menu/*} tiles as the Tasty Treats
- * menu. Four ingredient slots sit on the left, the Cook button in the middle
- * and the result slot on the right. The Cook button shows what will cook when
- * the ingredients match a recipe, counts down while the oven is cooking, and
- * turns into a "ready" button when the dish can be taken. The Recipe Book
- * button opens the list of all oven recipes. {@link CookMenuListener} handles
- * every click.</p>
+ * <p>The frame uses the resource pack's vanilla-gray {@code foodpack:menu/*}
+ * tiles. The layout follows a vanilla furnace: four ingredient slots sit in a
+ * 2×2 grid on the left, the flame tile sits above the pan slot, the progress
+ * arrow points right to the result slot, and the Cook button sits below the
+ * arrow. The Recipe Book button is in the bottom-right corner. The Cook button
+ * shows what will cook when the ingredients match a recipe, the flame and
+ * arrow tiles fill while the oven is cooking, and the result slot holds the
+ * finished dish. {@link CookMenuListener} handles every click.</p>
  */
 public final class CookMenu implements InventoryHolder {
 
-    public static final int SIZE = 54;
-    public static final int[] INGREDIENT_SLOTS = {20, 21, 29, 30};
+    public static final int SIZE = 27;
+    public static final int[] INGREDIENT_SLOTS = {11, 12, 20, 21};
+    public static final int FLAME_SLOT = 13;
+    public static final int ARROW_SLOT = 14;
+    public static final int RESULT_SLOT = 15;
+    public static final int PAN_SLOT = 22;
     public static final int COOK_SLOT = 23;
-    public static final int RESULT_SLOT = 25;
-    public static final int RECIPE_BOOK_SLOT = 40;
-    public static final int PAN_SLOT = 13;
+    public static final int RECIPE_BOOK_SLOT = 25;
     public static final int COOK_BARS = 10;
     public static final String EMPTY_TILE = "slot";
 
-    static final Component TITLE = MiniMessage.miniMessage().deserialize(
-        "<gradient:#FFE66D:#FFB52E:#FF8A1F><bold>★ OVEN ★</bold></gradient> <dark_gray>|</dark_gray> <#FFE9A8>Cooking"
-    );
+    static final Component TITLE = Component.text("Oven", NamedTextColor.DARK_GRAY)
+        .decoration(TextDecoration.ITALIC, false);
 
     private final FoodService foodService;
     private final CookwareService cookwareService;
@@ -66,7 +67,7 @@ public final class CookMenu implements InventoryHolder {
         return menu;
     }
 
-    /** The coloured menu title. */
+    /** The plain dark-gray menu title, shown like a vanilla container title. */
     public static Component title() {
         return TITLE;
     }
@@ -99,6 +100,36 @@ public final class CookMenu implements InventoryHolder {
         return -1;
     }
 
+    /**
+     * The flame tile for a state and progress percentage: unlit when idle, and
+     * growing from stage 1 to stage 3 as the dish cooks or becomes ready.
+     */
+    public static String flameTile(int percent, OvenService.State state) {
+        Objects.requireNonNull(state, "state");
+        return switch (state) {
+            case IDLE -> "flame_0";
+            case DONE -> "flame_3";
+            case COOKING -> "flame_" + Math.min(3, 1 + clampPercent(percent) * 3 / 100);
+        };
+    }
+
+    /**
+     * The progress arrow tile for a state and progress percentage: empty when
+     * idle, filled in four steps while cooking, and full when the dish is ready.
+     */
+    public static String arrowTile(int percent, OvenService.State state) {
+        Objects.requireNonNull(state, "state");
+        return switch (state) {
+            case IDLE -> "arrow_0";
+            case DONE -> "arrow_4";
+            case COOKING -> "arrow_" + Math.min(3, clampPercent(percent) * 4 / 100);
+        };
+    }
+
+    private static int clampPercent(int percent) {
+        return Math.max(0, Math.min(100, percent));
+    }
+
     private void fillFrame() {
         for (int slot = 0; slot < SIZE; slot++) {
             inventory.setItem(slot, FoodMenu.tile("bg"));
@@ -108,37 +139,37 @@ public final class CookMenu implements InventoryHolder {
             inventory.setItem(col, FoodMenu.tile("border_t"));
         }
         inventory.setItem(8, FoodMenu.tile("border_tr"));
-        for (int row = 1; row <= 4; row++) {
+        for (int row = 1; row <= 2; row++) {
             inventory.setItem(row * 9, FoodMenu.tile("border_l"));
             inventory.setItem(row * 9 + 8, FoodMenu.tile("border_r"));
         }
-        inventory.setItem(45, FoodMenu.tile("border_bl"));
-        for (int col = 1; col < 8; col++) {
-            inventory.setItem(45 + col, FoodMenu.tile("border_b"));
-        }
-        inventory.setItem(53, FoodMenu.tile("border_br"));
+        inventory.setItem(FLAME_SLOT, FoodMenu.tile("flame_0"));
+        inventory.setItem(ARROW_SLOT, FoodMenu.tile("arrow_0"));
         inventory.setItem(PAN_SLOT, panInfoItem());
         inventory.setItem(RECIPE_BOOK_SLOT, recipeBookButton());
     }
 
-    /** Redraws the ingredient slots, result slot and Cook button from the oven's current state. */
+    /** Redraws the ingredient slots, flames, arrow, result slot and Cook button from the oven state. */
     public void refresh() {
         if (!ovenService.isOven(oven)) {
             return;
         }
         OvenService.State state = ovenService.state(oven);
+        int percent = ovenService.progressPercent(oven);
         List<ItemStack> slots = ovenService.ingredients(oven);
         for (int i = 0; i < INGREDIENT_SLOTS.length; i++) {
             ItemStack stack = i < slots.size() ? slots.get(i) : null;
             inventory.setItem(INGREDIENT_SLOTS[i], stack == null || stack.getType().isAir() ? FoodMenu.tile(EMPTY_TILE) : stack);
         }
+        inventory.setItem(FLAME_SLOT, FoodMenu.tile(flameTile(percent, state)));
+        inventory.setItem(ARROW_SLOT, FoodMenu.tile(arrowTile(percent, state)));
         OvenRecipe recipe = ovenService.recipeOf(oven).orElse(null);
         if (state == OvenService.State.DONE && recipe != null) {
             inventory.setItem(RESULT_SLOT, foodService.createItem(recipe.dish(), 1));
             inventory.setItem(COOK_SLOT, doneButton(recipe));
         } else if (state == OvenService.State.COOKING && recipe != null) {
             inventory.setItem(RESULT_SLOT, FoodMenu.tile(EMPTY_TILE));
-            inventory.setItem(COOK_SLOT, cookingButton(recipe, ovenService.progressPercent(oven), ovenService.remainingMillis(oven)));
+            inventory.setItem(COOK_SLOT, cookingButton(recipe, percent, ovenService.remainingMillis(oven)));
         } else {
             inventory.setItem(RESULT_SLOT, FoodMenu.tile(EMPTY_TILE));
             OvenRecipe match = ovenService.matchingRecipe(oven).orElse(null);
@@ -148,7 +179,7 @@ public final class CookMenu implements InventoryHolder {
 
     /** The progress bar text for a percentage, for example {@code ■■■■□□□□□□ 40%}. */
     public static String progressBar(int percent) {
-        int clamped = Math.max(0, Math.min(100, percent));
+        int clamped = clampPercent(percent);
         int filled = Math.min(COOK_BARS, Math.round(clamped * COOK_BARS / 100.0F));
         return "■".repeat(filled) + "□".repeat(COOK_BARS - filled) + " " + clamped + "%";
     }
@@ -173,8 +204,8 @@ public final class CookMenu implements InventoryHolder {
     }
 
     ItemStack idleButton() {
-        return button(Material.CAMPFIRE, line("Cook", NamedTextColor.GRAY), List.of(
-            line("Put ingredients in the 4 slots.", NamedTextColor.WHITE),
+        return button(Material.FURNACE, line("Cook", NamedTextColor.GRAY), List.of(
+            line("Put ingredients in the 4 slots on the left.", NamedTextColor.WHITE),
             line("When they match a recipe, click here to cook.", NamedTextColor.GRAY),
             line("Open the Recipe Book to see all 14 recipes.", NamedTextColor.DARK_GRAY)
                 .decoration(TextDecoration.ITALIC, true)
@@ -184,7 +215,7 @@ public final class CookMenu implements InventoryHolder {
     ItemStack readyButton(OvenRecipe recipe) {
         Component name = Component.text("Cook: ", NamedTextColor.GOLD).append(recipe.dish().displayNameComponent());
         long seconds = recipe.cookSeconds();
-        return button(Material.CAMPFIRE, name, List.of(
+        return button(Material.FURNACE, name, List.of(
             line("Click to start cooking.", NamedTextColor.GREEN),
             line("Takes " + seconds + (seconds == 1L ? " second" : " seconds") + " in the pan.", NamedTextColor.GRAY),
             line("Makes 1x " + recipe.dish().displayName() + ".", NamedTextColor.WHITE)
@@ -195,7 +226,7 @@ public final class CookMenu implements InventoryHolder {
         Component name = Component.text("Cooking ", NamedTextColor.GOLD)
             .append(recipe.dish().displayNameComponent())
             .append(Component.text("...", NamedTextColor.GOLD));
-        return button(Material.CAMPFIRE, name, List.of(
+        return button(Material.FURNACE, name, List.of(
             Component.text(progressBar(percent), NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false),
             line(secondsLeft(remainingMillis), NamedTextColor.WHITE),
             line("You can close the menu: the oven keeps cooking.", NamedTextColor.DARK_GRAY)
@@ -206,7 +237,7 @@ public final class CookMenu implements InventoryHolder {
     ItemStack doneButton(OvenRecipe recipe) {
         Component name = Component.text(recipe.dish().displayName(), recipe.dish().color())
             .append(Component.text(" is ready!", NamedTextColor.GREEN));
-        return button(Material.CAMPFIRE, name, List.of(
+        return button(Material.FURNACE, name, List.of(
             line("Click the result slot to take it.", NamedTextColor.WHITE),
             line("The pan stays hot for the next dish.", NamedTextColor.GRAY)
         ));

@@ -52,10 +52,10 @@ public final class OvenService {
     public static final String OVEN_MARKER_VALUE = "oven";
     public static final float HITBOX_WIDTH = 0.9F;
     public static final float HITBOX_HEIGHT = 1.0F;
-    /** The pan display stands this far above the oven base so the pan rests on the 14 px cooktop. */
-    public static final float PAN_DISPLAY_OFFSET = 1.375F;
-    /** The cooktop surface, in blocks above the oven base (14 px of the 16 px model). */
-    public static final double COOKTOP_HEIGHT = 0.875D;
+    /** The pan display stands this far above the oven base so the pan rests on the full-block cooktop. */
+    public static final float PAN_DISPLAY_OFFSET = 1.5F;
+    /** The cooktop surface, in blocks above the oven base (16 px of the 16 px model). */
+    public static final double COOKTOP_HEIGHT = 1.0D;
     public static final String OVEN_MODEL = "foodpack:cook/oven";
     public static final String PAN_MODEL = "foodpack:cook/pan";
     public static final int INGREDIENT_SLOTS = 4;

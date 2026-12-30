@@ -26,24 +26,26 @@ public enum OvenRecipe {
         Ingredient.vanilla(Material.EGG, "Egg", 2),
         Ingredient.custom(FoodType.BLOCK_OF_CHEESE, 1)
     )),
-    HASH_BROWNS(FoodType.HASH_BROWNS, 6, List.of(
-        Ingredient.vanilla(Material.POTATO, "Potato", 1),
-        Ingredient.vanilla(Material.EGG, "Egg", 1)
+    BREAKFAST_PLATE(FoodType.BREAKFAST_PLATE, 6, List.of(
+        Ingredient.vanilla(Material.EGG, "Egg", 1),
+        Ingredient.vanilla(Material.BREAD, "Bread", 1),
+        Ingredient.custom(FoodType.BACON, 1)
     )),
     PANCAKES(FoodType.PANCAKES, 6, List.of(
         Ingredient.vanilla(Material.WHEAT, "Wheat", 2),
         Ingredient.vanilla(Material.EGG, "Egg", 1),
         Ingredient.vanilla(Material.SUGAR, "Sugar", 1)
     )),
-    FRENCH_TOAST(FoodType.FRENCH_TOAST, 5, List.of(
-        Ingredient.vanilla(Material.BREAD, "Bread", 1),
+    CHORUS_CREPE(FoodType.CHORUS_CREPE, 5, List.of(
+        Ingredient.vanilla(Material.CHORUS_FRUIT, "Chorus Fruit", 1),
         Ingredient.vanilla(Material.EGG, "Egg", 1),
         Ingredient.vanilla(Material.SUGAR, "Sugar", 1)
     )),
-    WAFFLES(FoodType.WAFFLES, 7, List.of(
-        Ingredient.vanilla(Material.WHEAT, "Wheat", 2),
+    DONUT(FoodType.DONUT, 7, List.of(
+        Ingredient.vanilla(Material.WHEAT, "Wheat", 1),
         Ingredient.vanilla(Material.EGG, "Egg", 1),
-        Ingredient.vanilla(Material.HONEY_BOTTLE, "Honey Bottle", 1)
+        Ingredient.vanilla(Material.SUGAR, "Sugar", 1),
+        Ingredient.vanilla(Material.SWEET_BERRIES, "Sweet Berries", 1)
     )),
     FISH_AND_CHIPS(FoodType.FISH_AND_CHIPS, 8, List.of(
         Ingredient.vanilla(Material.COD, "Raw Cod", 1),
@@ -53,16 +55,15 @@ public enum OvenRecipe {
         Ingredient.vanilla(Material.SALMON, "Raw Salmon", 1),
         Ingredient.vanilla(Material.SWEET_BERRIES, "Sweet Berries", 1)
     )),
-    ROAST_CHICKEN(FoodType.ROAST_CHICKEN, 9, List.of(
-        Ingredient.vanilla(Material.CHICKEN, "Raw Chicken", 1),
-        Ingredient.vanilla(Material.CARROT, "Carrot", 1),
-        Ingredient.vanilla(Material.POTATO, "Potato", 1)
-    )),
-    BEEF_STEW(FoodType.BEEF_STEW, 9, List.of(
-        Ingredient.vanilla(Material.BOWL, "Bowl", 1),
+    STEAK_DINNER(FoodType.STEAK_DINNER, 9, List.of(
         Ingredient.vanilla(Material.COOKED_BEEF, "Cooked Beef", 1),
         Ingredient.vanilla(Material.CARROT, "Carrot", 1),
         Ingredient.vanilla(Material.POTATO, "Potato", 1)
+    )),
+    NUGGETS(FoodType.NUGGETS, 6, List.of(
+        Ingredient.vanilla(Material.CHICKEN, "Raw Chicken", 1),
+        Ingredient.vanilla(Material.EGG, "Egg", 1),
+        Ingredient.vanilla(Material.WHEAT, "Wheat", 1)
     )),
     VEGGIE_STIR_FRY(FoodType.VEGGIE_STIR_FRY, 7, List.of(
         Ingredient.vanilla(Material.CARROT, "Carrot", 1),

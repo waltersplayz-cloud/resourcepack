@@ -61,10 +61,10 @@
         }
       },
       {
-        "when": "hash_browns",
+        "when": "breakfast_plate",
         "model": {
           "type": "minecraft:model",
-          "model": "foodpack:item/hash_browns"
+          "model": "foodpack:item/breakfast_plate"
         }
       },
       {
@@ -75,17 +75,17 @@
         }
       },
       {
-        "when": "french_toast",
+        "when": "chorus_crepe",
         "model": {
           "type": "minecraft:model",
-          "model": "foodpack:item/french_toast"
+          "model": "foodpack:item/chorus_crepe"
         }
       },
       {
-        "when": "waffles",
+        "when": "donut",
         "model": {
           "type": "minecraft:model",
-          "model": "foodpack:item/waffles"
+          "model": "foodpack:item/donut"
         }
       },
       {
@@ -103,17 +103,17 @@
         }
       },
       {
-        "when": "roast_chicken",
+        "when": "steak_dinner",
         "model": {
           "type": "minecraft:model",
-          "model": "foodpack:item/roast_chicken"
+          "model": "foodpack:item/steak_dinner"
         }
       },
       {
-        "when": "beef_stew",
+        "when": "nuggets",
         "model": {
           "type": "minecraft:model",
-          "model": "foodpack:item/beef_stew"
+          "model": "foodpack:item/nuggets"
         }
       },
       {

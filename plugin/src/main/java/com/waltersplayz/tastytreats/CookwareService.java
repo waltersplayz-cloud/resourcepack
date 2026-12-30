@@ -10,7 +10,7 @@ import org.bukkit.persistence.PersistentDataType;
 /**
  * Builds the Oven and Frying Pan items and recognises them from their custom
  * data marker. The resource pack draws them through the {@code item_model}
- * component ({@code foodpack:cook/oven} and {@code foodpack:item/pan}), so the
+ * component ({@code foodpack:cook/oven} and {@code foodpack:cook/pan}), so the
  * base item is paper and nothing about them depends on custom model data.
  */
 public final class CookwareService {

@@ -6,11 +6,11 @@
 
   <groupId>com.waltersplayz</groupId>
   <artifactId>tastytreats</artifactId>
-  <version>1.4.0</version>
+  <version>1.5.0</version>
   <packaging>jar</packaging>
 
   <name>TastyTreats</name>
-  <description>Custom foods, an Oven and Frying Pan cooking system with 14 cooked dishes, Cheese Armor, crafting recipes, a placeable cheese block, and a custom item menu for Paper 26.2.</description>
+  <description>Custom foods, an Oven and Frying Pan cooking system with 14 cooked dishes, a vanilla-style furnace cooking menu, Cheese Armor, crafting recipes, a placeable cheese block, and a custom item menu for Paper 26.2.</description>
 
   <properties>
     <maven.compiler.release>25</maven.compiler.release>

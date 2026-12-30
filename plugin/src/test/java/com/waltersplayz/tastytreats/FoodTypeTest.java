@@ -53,14 +53,14 @@ class FoodTypeTest {
         assertEquals("bacon", FoodType.BACON.id());
         assertEquals("Bacon", FoodType.BACON.displayName());
         assertEquals("cheesy_omelette", FoodType.CHEESY_OMELETTE.id());
-        assertEquals("hash_browns", FoodType.HASH_BROWNS.id());
+        assertEquals("breakfast_plate", FoodType.BREAKFAST_PLATE.id());
         assertEquals("pancakes", FoodType.PANCAKES.id());
-        assertEquals("french_toast", FoodType.FRENCH_TOAST.id());
-        assertEquals("waffles", FoodType.WAFFLES.id());
+        assertEquals("chorus_crepe", FoodType.CHORUS_CREPE.id());
+        assertEquals("donut", FoodType.DONUT.id());
         assertEquals("fish_and_chips", FoodType.FISH_AND_CHIPS.id());
         assertEquals("seared_salmon", FoodType.SEARED_SALMON.id());
-        assertEquals("roast_chicken", FoodType.ROAST_CHICKEN.id());
-        assertEquals("beef_stew", FoodType.BEEF_STEW.id());
+        assertEquals("steak_dinner", FoodType.STEAK_DINNER.id());
+        assertEquals("nuggets", FoodType.NUGGETS.id());
         assertEquals("veggie_stir_fry", FoodType.VEGGIE_STIR_FRY.id());
         assertEquals("loaded_fries", FoodType.LOADED_FRIES.id());
         assertEquals("gourmet_meal", FoodType.GOURMET_MEAL.id());
@@ -68,6 +68,11 @@ class FoodTypeTest {
         assertEquals(Optional.of(FoodType.FRIED_EGG), FoodType.byId("egg"));
         assertEquals(Optional.of(FoodType.BACON), FoodType.byId("crispy bacon"));
         assertEquals(Optional.of(FoodType.CHEESY_OMELETTE), FoodType.byId("omelette"));
+        assertEquals(Optional.of(FoodType.BREAKFAST_PLATE), FoodType.byId("full breakfast"));
+        assertEquals(Optional.of(FoodType.CHORUS_CREPE), FoodType.byId("ender crepe"));
+        assertEquals(Optional.of(FoodType.DONUT), FoodType.byId("doughnut"));
+        assertEquals(Optional.of(FoodType.STEAK_DINNER), FoodType.byId("steak"));
+        assertEquals(Optional.of(FoodType.NUGGETS), FoodType.byId("chicken nuggets"));
         assertEquals(Optional.of(FoodType.GOURMET_MEAL), FoodType.byId("Gourmet"));
     }
 
@@ -301,8 +306,7 @@ class FoodTypeTest {
         assertEquals(34, FoodMenu.ACCENT_C);
         assertEquals(40, FoodMenu.NAV_NEXT_SLOT);
         assertEquals(40, FoodMenu.NAV_BACK_SLOT);
-        assertTrue(plainLines(List.of(FoodMenu.title())).contains("TASTY TREATS"));
-        assertTrue(plainLines(List.of(FoodMenu.title())).contains("Menu"));
+        assertTrue(plainLines(List.of(FoodMenu.title())).contains("Tasty Treats"));
 
         // Cooked dishes page: 14 dishes on two rows, the Oven and the Frying Pan below.
         assertEquals(14, FoodMenu.COOKED_SLOTS.size());
@@ -350,6 +354,11 @@ class FoodTypeTest {
         assertEquals("1x Egg", OvenRecipe.FRIED_EGG.hint());
         assertEquals("1x Raw Porkchop", OvenRecipe.BACON.hint());
         assertEquals("2x Egg + 1x Block of Cheese", OvenRecipe.CHEESY_OMELETTE.hint());
+        assertEquals("1x Egg + 1x Bread + 1x Bacon", OvenRecipe.BREAKFAST_PLATE.hint());
+        assertEquals("1x Chorus Fruit + 1x Egg + 1x Sugar", OvenRecipe.CHORUS_CREPE.hint());
+        assertEquals("1x Wheat + 1x Egg + 1x Sugar + 1x Sweet Berries", OvenRecipe.DONUT.hint());
+        assertEquals("1x Cooked Beef + 1x Carrot + 1x Potato", OvenRecipe.STEAK_DINNER.hint());
+        assertEquals("1x Raw Chicken + 1x Egg + 1x Wheat", OvenRecipe.NUGGETS.hint());
         assertEquals("1x Burger + 1x Fried Egg + 1x Bacon + 1x Grilled Cheese", OvenRecipe.GOURMET_MEAL.hint());
         assertEquals("1x Egg (4s)", OvenRecipe.FRIED_EGG.recipeLine());
         assertEquals(12, OvenRecipe.GOURMET_MEAL.cookSeconds());
@@ -373,7 +382,7 @@ class FoodTypeTest {
         assertTrue(CookwareType.byId("spoon").isEmpty());
         assertTrue(CookwareType.byId(null).isEmpty());
         assertEquals("foodpack:cook/oven", CookwareType.OVEN.itemModelKey().toString());
-        assertEquals("foodpack:item/pan", CookwareType.PAN.itemModelKey().toString());
+        assertEquals("foodpack:cook/pan", CookwareType.PAN.itemModelKey().toString());
         assertEquals(CookwareService.MAX_STACK_SIZE, 16);
         String ovenLore = plainLines(CookwareType.OVEN.loreLines());
         assertTrue(ovenLore.contains("A cast-iron stove with a glowing oven door."));
@@ -386,8 +395,8 @@ class FoodTypeTest {
     void ovenGeometryAndMenuConstants() {
         assertEquals(0.9F, OvenService.HITBOX_WIDTH, 1.0e-6F);
         assertEquals(1.0F, OvenService.HITBOX_HEIGHT, 1.0e-6F);
-        assertEquals(1.375F, OvenService.PAN_DISPLAY_OFFSET, 1.0e-6F);
-        assertEquals(0.875, OvenService.COOKTOP_HEIGHT, 1.0e-9);
+        assertEquals(1.5F, OvenService.PAN_DISPLAY_OFFSET, 1.0e-6F);
+        assertEquals(1.0, OvenService.COOKTOP_HEIGHT, 1.0e-9);
         assertEquals(4, OvenService.INGREDIENT_SLOTS);
         assertEquals("foodpack:cook/oven", OvenService.OVEN_MODEL);
         assertEquals("foodpack:cook/pan", OvenService.PAN_MODEL);
@@ -408,20 +417,33 @@ class FoodTypeTest {
         assertEquals(180.0F, OvenService.facingYaw(0.0F), 1.0e-6F);
         assertEquals(270.0F, OvenService.facingYaw(90.0F), 1.0e-6F);
 
-        assertEquals(54, CookMenu.SIZE);
+        assertEquals(27, CookMenu.SIZE);
         assertEquals(4, CookMenu.INGREDIENT_SLOTS.length);
-        assertEquals(20, CookMenu.INGREDIENT_SLOTS[0]);
-        assertEquals(21, CookMenu.INGREDIENT_SLOTS[1]);
-        assertEquals(29, CookMenu.INGREDIENT_SLOTS[2]);
-        assertEquals(30, CookMenu.INGREDIENT_SLOTS[3]);
+        assertEquals(11, CookMenu.INGREDIENT_SLOTS[0]);
+        assertEquals(12, CookMenu.INGREDIENT_SLOTS[1]);
+        assertEquals(20, CookMenu.INGREDIENT_SLOTS[2]);
+        assertEquals(21, CookMenu.INGREDIENT_SLOTS[3]);
+        assertEquals(13, CookMenu.FLAME_SLOT);
+        assertEquals(14, CookMenu.ARROW_SLOT);
+        assertEquals(15, CookMenu.RESULT_SLOT);
+        assertEquals(22, CookMenu.PAN_SLOT);
         assertEquals(23, CookMenu.COOK_SLOT);
-        assertEquals(25, CookMenu.RESULT_SLOT);
-        assertEquals(40, CookMenu.RECIPE_BOOK_SLOT);
-        assertEquals(13, CookMenu.PAN_SLOT);
+        assertEquals(25, CookMenu.RECIPE_BOOK_SLOT);
         assertEquals(0, CookMenu.ingredientIndex(CookMenu.INGREDIENT_SLOTS[0]));
         assertEquals(-1, CookMenu.ingredientIndex(CookMenu.COOK_SLOT));
-        assertEquals(3, CookMenu.ingredientIndex(30));
+        assertEquals(3, CookMenu.ingredientIndex(21));
         assertEquals(-1, CookMenu.ingredientIndex(CookMenu.RESULT_SLOT));
+        assertEquals("flame_0", CookMenu.flameTile(50, OvenService.State.IDLE));
+        assertEquals("flame_1", CookMenu.flameTile(0, OvenService.State.COOKING));
+        assertEquals("flame_2", CookMenu.flameTile(50, OvenService.State.COOKING));
+        assertEquals("flame_3", CookMenu.flameTile(90, OvenService.State.COOKING));
+        assertEquals("flame_3", CookMenu.flameTile(100, OvenService.State.DONE));
+        assertEquals("arrow_0", CookMenu.arrowTile(50, OvenService.State.IDLE));
+        assertEquals("arrow_0", CookMenu.arrowTile(0, OvenService.State.COOKING));
+        assertEquals("arrow_1", CookMenu.arrowTile(25, OvenService.State.COOKING));
+        assertEquals("arrow_2", CookMenu.arrowTile(50, OvenService.State.COOKING));
+        assertEquals("arrow_3", CookMenu.arrowTile(75, OvenService.State.COOKING));
+        assertEquals("arrow_4", CookMenu.arrowTile(100, OvenService.State.DONE));
         assertEquals("□□□□□□□□□□ 0%", CookMenu.progressBar(0));
         assertEquals("■■■■■□□□□□ 50%", CookMenu.progressBar(50));
         assertEquals("■■■■■■■■■■ 100%", CookMenu.progressBar(100));
@@ -430,8 +452,7 @@ class FoodTypeTest {
         assertEquals("1 second left", CookMenu.secondsLeft(1000L));
         assertEquals("2 seconds left", CookMenu.secondsLeft(1001L));
         assertEquals("0 seconds left", CookMenu.secondsLeft(0L));
-        assertTrue(plainLines(List.of(CookMenu.title())).contains("OVEN"));
-        assertTrue(plainLines(List.of(CookMenu.title())).contains("Cooking"));
+        assertTrue(plainLines(List.of(CookMenu.title())).contains("Oven"));
 
         assertEquals(54, RecipeBookMenu.SIZE);
         assertEquals(40, RecipeBookMenu.BACK_SLOT);
@@ -441,7 +462,6 @@ class FoodTypeTest {
         }
         assertEquals(null, RecipeBookMenu.recipeAt(RecipeBookMenu.BACK_SLOT));
         assertEquals(null, RecipeBookMenu.recipeAt(-1));
-        assertTrue(plainLines(List.of(RecipeBookMenu.title())).contains("OVEN"));
         assertTrue(plainLines(List.of(RecipeBookMenu.title())).contains("Recipe Book"));
     }
 
